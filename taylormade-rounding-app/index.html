@@ -172,8 +172,7 @@ button.thumb em{position:absolute;left:3px;bottom:3px;font-style:normal;font-siz
 .viewer .vimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px;overflow:auto}
 .viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:4px}
 .viewer .vb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:12px 16px 16px}
-.viewer button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
-.viewer button:disabled{opacity:.3}
+.viewer:not(.light) button:disabled{opacity:.3}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style>
@@ -182,122 +181,224 @@ body{margin:0}
 img{max-width:100%}
 [hidden]{display:none!important}
 </style>
+<style>
+.app.wide{max-width:760px}
+a.btn{text-decoration:none}
+.viewer:not(.light) button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+.viewer.light{background:var(--bg);color:var(--ink)}
+.viewer.light .vt{border-bottom:1px solid var(--line)}
+.viewer.light .vt button{background:var(--surface);color:var(--ink);border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:600}
+.cmpbody{flex:1;min-height:0;overflow:auto;padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin:0 auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pair figcaption{font-size:12px;font-weight:600;color:var(--muted)}
+.pimg{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;padding:0;font-size:12px;color:var(--muted);text-align:center;max-width:100%}
+.pimg.sample{background:repeating-linear-gradient(135deg,var(--surface) 0 10px,var(--gray-soft) 10px 20px);padding:8px}
+.pimg img{width:100%;height:100%;object-fit:contain}
+.crow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+.crow:first-child{border-top:0}
+.crow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crow .nm b{font-size:14px}
+.crow .nm span{font-size:12px;color:var(--muted)}
+.crow .vd{width:120px;flex:none}
+.vb2{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--line);max-width:760px;width:100%;margin:0 auto}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--surface);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi b{font-size:20px;line-height:1.3}
+.kpi span{font-size:12px;font-weight:700}
+.kpi em{font-style:normal;font-size:11px;color:var(--muted)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+.bw{display:flex;flex-direction:column;gap:3px;min-width:0}
+.bw span{font-size:12px;color:var(--muted)}
+.bl{min-width:0}
+.bl b{display:block;font-size:12px}
+.bl span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt{position:relative;height:10px;background:var(--surface);border-radius:5px;overflow:hidden}
+.bt i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:5px}
+details summary{list-style:revert}
+@media (min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+</style>
 </head>
 <body>
 <div id="root"></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="noticeFile" accept="image/*,application/pdf" multiple hidden>
+<input type="file" id="salesFile" accept=".xls,.xlsx" hidden>
 
 <script>
 const STORES = [["포스코(직)", "A", "02-557-0248", "서울"], ["문정(직)", "A", "02-404-1360", "서울"], ["안산한대(대)", "A", "031-415-8805", "경기"], ["죽전(대)", "A", "031-889-1978", "경기"], ["화성봉담2(대)", "A", "031-292-1879", "경기"], ["평촌플러스2(대)", "A", "031-423-2920", "경기"], ["화성남양(대)", "A", "031-356-3393", "경기"], ["김포장기(대)", "A", "031-997-0123", "경기"], ["제천(직)", "A", "043-643-1239", "충청"], ["충주(대)", "A", "043-855-1500", "충청"], ["청주에버세이브", "A", "043-285-1203", "충청"], ["대구봉무(대)", "A", "053-986-7885", "대구"], ["대구성서(대)", "A", "053-593-3152", "대구"], ["포항오광장2(직)", "A", "054-275-0533", "경상"], ["구미봉곡(대)", "A", "054-456-6777", "경상"], ["경주2(대)", "A", "054-745-1355", "경상"], ["칠곡동명(대)", "A", "054-977-8540", "경상"], ["진주중앙(대)", "A", "055-748-0852", "경상"], ["부산노포(대)", "A", "051-508-3350", "부산"], ["부산녹산2(대)", "A", "051-972-2944", "부산"], ["김해진영(대)", "A", "055-345-8940", "경상"], ["양산(대)", "A", "055-383-1060", "경상"], ["압구정(직)", "A", "02-3443-3415", "서울"], ["답십리(직)", "A", "02-2212-8038", "서울"], ["IFC서울(직)", "D", "02-6410-8187", "서울"], ["덕소삼패(직)", "A", "031-521-4199", "경기"], ["티클라우드CC(대)", "A", "031-869-7721", "경기"], ["벽제(대)", "A", "031-965-3667", "경기"], ["안성(대)", "A", "031-692-4555", "경기"], ["일산덕이(대)", "A", "031-994-4626", "경기"], ["의정부녹양2(대)", "A", "031-821-8759", "경기"], ["포천송우(대)", "A", "031-8089-7702", "경기"], ["한성몰남양주", "A", "031-931-1550", "경기"], ["원주단구2(대)", "A", "033-765-2066", "강원"], ["춘천석사2(대)", "A", "033-264-0054", "강원"], ["강릉죽헌(대)", "A", "033-644-4578", "강원"], ["대전둔산(대)", "A", "042-482-5008", "대전"], ["아산퍼스트빌(직)", "A", "041-536-0605", "충청"], ["공주동학사(대)", "A", "041-881-3459", "충청"], ["서산(대)", "A", "041-920-1517", "충청"], ["광주아울렛(직)", "A", "062-383-1353", "광주"], ["광주첨단(대)", "A", "062-973-2323", "광주"], ["광주세정(대)", "A", "062-371-5368", "전남"], ["익산팔봉(대)", "A", "063-833-5399", "전라"], ["전주송천(대)", "A", "063-253-2221", "전라"], ["전주중화산2(대)", "A", "063-223-7772", "전북"], ["서전주2(대)", "A", "063-236-2224", "전북"], ["군산(대)", "A", "063-467-0258", "전라"], ["여수여천(대)", "A", "061-921-9209", "전라"], ["순천연향2(대)", "A", "061-725-9417", "전라"], ["목포하당2(대)", "A", "061-282-8884", "전라"], ["서귀포(대)", "A", "064-762-1865", "제주"], ["제주(대)", "A", "064-746-6660", "제주"], ["현대신촌", "D", "02-3145-2785", "서울"], ["롯데영등포", "D", "02-2630-6717", "서울"], ["현대목동", "D", "02-2163-1560", "서울"], ["현대가산아울렛", "D", "02-2136-9951", "서울"], ["롯데인천", "D", "032-242-2474", "인천"], ["현대송도아울렛", "D", "032-727-2876", "인천"], ["스타필드고양", "D", "031-5173-2468", "경기"], ["롯데중동", "D", "032-320-7244", "경기"], ["현대중동", "D", "032-623-2616", "경기"], ["현대킨텍스", "D", "031-822-3688", "경기"], ["롯데고양터미널아울렛", "D", "031-936-3835", "경기"], ["사이먼파주아울렛", "D", "031-8071-7256", "경기"], ["사이먼시흥아울렛", "D", "031-8072-3215", "경기"], ["롯데상인", "D", "053-258-3587", "대구"], ["롯데이시아아울렛", "D", "053-945-2602", "대구"], ["현대대구시티아울렛", "D", "053-430-2351", "대구"], ["롯데광복", "D", "051-678-3799", "부산"], ["롯데동래", "D", "051-668-4666", "부산"], ["롯데센텀2", "D", "051-730-3585", "부산"], ["롯데부산", "D", "051-810-3519", "부산"], ["사이먼부산아울렛", "D", "051-940-1411", "부산"], ["신세계마산", "D", "055-240-1430", "경상"], ["갤러리아진주", "D", "055-791-1453", "경상"], ["롯데김해아울렛", "D", "055-900-2644", "경상"], ["롯데청량리", "D", "02-3707-1669", "서울"], ["아이파크몰용산", "D", "02-2012-4572", "서울"], ["현대미아", "D", "02-2117-2635", "서울"], ["롯데잠실", "D", "02-2143-7561", "서울"], ["현대동대문아울렛", "D", "02-2283-2733", "서울"], ["현대가든파이브아울렛", "D", "02-2673-2421", "서울"], ["갤러리아광교", "D", "031-5174-7771", "경기"], ["현대판교", "D", "031-5170-2759", "경기"], ["롯데수원", "D", "031-8066-0410", "경기"], ["AK분당", "D", "031-8023-2418", "경기"], ["AK수원", "D", "031-240-1470", "경기"], ["LF양주아울렛", "D", "031-894-2639", "경기"], ["롯데광교아울렛", "D", "031-8064-2280", "경기"], ["롯데이천아울렛", "D", "031-887-4776", "경기"], ["현대남양주아울렛", "D", "031-8078-2397", "경기"], ["갤러리아타임월드", "D", "042-720-6734", "대전"], ["현대대전아울렛", "D", "042-332-2518", "대전"], ["현대충청", "D", "043-909-4527", "충청"], ["롯데청주아울렛", "D", "043-233-3445", "충청"], ["갤러리아센터시티", "D", "041-412-9528", "충청"], ["롯데부여아울렛", "D", "041-435-2835", "충청"], ["롯데수완아울렛", "D", "062-616-2418", "광주"], ["LF광양아울렛", "D", "061-815-4730", "전라"]].map(([name,type,tel,region]) => ({name,type,tel,region}));
 const TYPE = {A:'대리점용', D:'백화점용'};
-const ITEMS = {
-  A:[
-    {k:'프로모션POP', n:'프로모션 POP', d:'블랙프라이데이 POP를 스탠드 POP에 연출', slide:2, req:true},
-    {k:'주간착장', n:'주간 착장·마네킹', d:'착장 1~3 코디대로 마네킹 연출', slide:'3–6', req:true},
-    {k:'DP테이블', n:'DP 테이블', d:'신상품 ACC 연출, 테이블 행거에 FW 신상품', slide:7, req:true},
-    {k:'여성벽장', n:'여성 벽장', d:'시그니처·TMP 라인 구분 진열', slide:8, req:true},
-    {k:'남성벽장', n:'남성 벽장', d:'시그니처·TMP 라인 구분 진열', slide:9, req:true},
-    {k:'행거', n:'행거', d:'여성·남성 행거', slide:10, req:false}
-  ],
-  D:[
-    {k:'프로모션POP', n:'프로모션 POP', d:'블랙프라이데이 POP를 DP 테이블 스탠드 아크릴에 꽂기', slide:2, req:true},
-    {k:'주간착장', n:'주간 착장·마네킹', d:'착장 1~3 코디대로 마네킹 연출', slide:'3–6', req:true},
-    {k:'DP테이블', n:'DP 테이블', d:'신상품 ACC 연출, 테이블 행거에 FW 신상품', slide:7, req:true},
-    {k:'여성벽장', n:'여성 벽장', d:'시그니처·TMP 라인 구분 진열', slide:8, req:true},
-    {k:'남성벽장', n:'남성 벽장', d:'시그니처·TMP 라인 구분 진열', slide:9, req:true},
-    {k:'행거', n:'행거', d:'중앙·여성·남성 행거', slide:10, req:false}
-  ]
-};
-const SLIDE_T = ['표지','블랙프라이데이 POP 입고','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','행거'];
-const slideSrc = (t,i) => `slides/${t}${String(i).padStart(2,'0')}.jpg`;
 const ST = {none:['미제출','s-none'], wait:['검수 대기','s-wait'], fix:['보완 요청','s-fix'], ok:['승인','s-ok']};
-const NOV = [{key:'11-1',label:'11월 1주차'},{key:'11-2',label:'11월 2주차'},{key:'11-3',label:'11월 3주차'},{key:'11-4',label:'11월 4주차'}];
-const OCT = [{key:'10-1',label:'10월 1주차'},{key:'10-2',label:'10월 2주차'},{key:'10-3',label:'10월 3주차'},{key:'10-4',label:'10월 4주차'}];
-const CUR = '11-3';
+
+// ---- 주차 ----
+const WEEKS = [
+  ['10-1','10월 1주차','2026-10-05'],['10-2','10월 2주차','2026-10-12'],['10-3','10월 3주차','2026-10-19'],['10-4','10월 4주차','2026-10-26'],
+  ['11-1','11월 1주차','2026-11-02'],['11-2','11월 2주차','2026-11-09'],['11-3','11월 3주차','2026-11-16'],['11-4','11월 4주차','2026-11-23'],
+  ['12-1','12월 1주차','2026-11-30'],['12-2','12월 2주차','2026-12-07'],['12-3','12월 3주차','2026-12-14'],['12-4','12월 4주차','2026-12-21']
+].map(([key,label,mon])=>({key,label,mon}));
+const W = k => WEEKS.find(w=>w.key===k);
+const monthWeeks = m => WEEKS.filter(w=>w.key.startsWith(m+'-'));
+const CUR = '12-1';
+const DAYMS = 864e5;
+const addDays = (iso,n) => new Date(Date.parse(iso+'T00:00:00+09:00') + n*DAYMS);
+const md = d => `${d.getMonth()+1}/${d.getDate()}`;
+const dueOf = k => new Date(Date.parse(W(k).mon+'T23:59:00+09:00') + 4*DAYMS);
+const dueLabel = k => `${md(dueOf(k))}(금) 23:59`;
+
+// ---- 주간 매뉴얼 (장표 · 촬영 항목 · 품번) ----
+const OUTFIT_11_3 = {
+  1:['TWTP67752','TWDJ68101','TWCP68191','TMSR63721','TMDJ64101','TMPT63791'],
+  2:['TMSR63221','TMSC64125','TMPT64183','TWTH68129','TWSC68129','TWCU67293'],
+  3:['TMSY64121','TMSC64125','TMPD64282','TWSH68121','TWSC68125','TWPW67281'],
+  dp:['TWPW67281','TWSC68123','TWSH67722']
+};
+const OUTFIT_12_1 = {
+  1:['TMTH63751','TMSC64127','TMPT64182','TWSR68124','TWDJ68102','TWPT68181'],
+  2:['TWSH67222','TWSC68125','TWCP68191','TMSR63321','TMDJ64103','TMPD64282'],
+  3:['TMSH64221','TMDJ64201','TMPT64183','TWSR68130','TWSC68129','TWCU67293'],
+  dp:['TWCP68191','TWDJ68105','TWSY67221']
+};
+const wall = (s, who) => ({k:who+'벽장', n:who+' 벽장', d:'시그니처·TMP 라인 구분 진열', slide:s, req:true});
+const MANUALS = {
+  '11-3': {
+    A:{src:i=>`slides/A${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','블랙프라이데이 POP 입고','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','행거'],
+       items:[{k:'프로모션POP',n:'프로모션 POP',d:'블랙프라이데이 POP를 스탠드 POP에 연출',slide:2,req:true},
+              {k:'착장1',n:'주간 착장 1',d:'마네킹 착장 1',slide:3,req:true,codes:OUTFIT_11_3[1]},
+              {k:'착장2',n:'주간 착장 2',d:'마네킹 착장 2',slide:4,req:true,codes:OUTFIT_11_3[2]},
+              {k:'착장3',n:'주간 착장 3',d:'마네킹 착장 3',slide:5,req:true,codes:OUTFIT_11_3[3]},
+              {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC 연출, 테이블 행거에 FW 신상품',slide:7,req:true,codes:OUTFIT_11_3.dp},
+              wall(8,'여성'), wall(9,'남성'),
+              {k:'행거',n:'행거',d:'여성·남성 행거',slide:10,req:false}]},
+    D:{src:i=>`slides/D${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','블랙프라이데이 POP 입고','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','행거'],
+       items:[{k:'프로모션POP',n:'프로모션 POP',d:'블랙프라이데이 POP를 DP 테이블 스탠드 아크릴에 꽂기',slide:2,req:true},
+              {k:'착장1',n:'주간 착장 1',d:'마네킹 착장 1',slide:3,req:true,codes:OUTFIT_11_3[1]},
+              {k:'착장2',n:'주간 착장 2',d:'마네킹 착장 2',slide:4,req:true,codes:OUTFIT_11_3[2]},
+              {k:'착장3',n:'주간 착장 3',d:'마네킹 착장 3',slide:5,req:true,codes:OUTFIT_11_3[3]},
+              {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC 연출, 테이블 행거에 FW 신상품',slide:7,req:true,codes:OUTFIT_11_3.dp},
+              wall(8,'여성'), wall(9,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:10,req:false}]}
+  },
+  '12-1': {
+    A:{src:i=>`slides/2612-1/A${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','크리스마스 윈도우 POP','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','겨울 아이템·신상품 DP 테이블','여성 벽장','남성 벽장','행거'],
+       items:[{k:'윈도우POP',n:'크리스마스 윈도우 POP',d:'투명 패트 12/2(수) 택배 도착 → 윈도우에 부착',slide:2,req:true},
+              {k:'착장1',n:'주간 착장 1',d:'여자 착장은 팬츠 또는 큐롯 중 선택',slide:3,req:true,codes:OUTFIT_12_1[1]},
+              {k:'착장2',n:'주간 착장 2',d:'아우터는 수량 많은 컬러로',slide:4,req:true,codes:OUTFIT_12_1[2]},
+              {k:'착장3',n:'주간 착장 3',d:'패딩 큐롯 없으면 그레이 TWCU67491',slide:5,req:true,codes:OUTFIT_12_1[3],alt:{TWCU67293:'TWCU67491'}},
+              {k:'DP테이블',n:'DP 테이블',d:'겨울 아이템·신상품 + 블랙프라이데이 POP',slide:7,req:true,codes:OUTFIT_12_1.dp},
+              wall(8,'여성'), wall(9,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:10,req:false}]},
+    D:{src:i=>`slides/2612-1/D${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','겨울 아이템·신상품 DP 테이블','여성 벽장','남성 벽장','중앙·여성·남성 행거'],
+       items:[{k:'착장1',n:'주간 착장 1',d:'여자 착장은 팬츠 또는 큐롯 중 선택',slide:2,req:true,codes:OUTFIT_12_1[1]},
+              {k:'착장2',n:'주간 착장 2',d:'아우터는 수량 많은 컬러로',slide:3,req:true,codes:OUTFIT_12_1[2]},
+              {k:'착장3',n:'주간 착장 3',d:'패딩 큐롯 없으면 그레이 TWCU67491',slide:4,req:true,codes:OUTFIT_12_1[3],alt:{TWCU67293:'TWCU67491'}},
+              {k:'DP테이블',n:'DP 테이블',d:'겨울 아이템·신상품 + 블랙프라이데이 POP',slide:6,req:true,codes:OUTFIT_12_1.dp},
+              wall(7,'여성'), wall(8,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:9,req:false}]}
+  }
+};
+const manualOf = (week,t) => (MANUALS[week]||MANUALS['11-3'])[t];
+const itemsOf = (week,t) => manualOf(week,t).items;
+const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>MANUALS[week][t].items.flatMap(it=>it.codes||[])))];
+
+// ---- 상품 정보 (26 FALL·WINTER 상품설명서) ----
+let CAT = {kind:{}, items:{}};
+fetch('catalog.json').then(r=>r.json()).then(j=>{CAT=j; render();}).catch(()=>{});
+const prod = c => { const x = CAT.items[c]; return { code:c, kind: (x&&x.kind) || CAT.kind[c.slice(2,4)] || '', price: x&&x.price, line: x&&x.line, point: x&&x.point }; };
+const won = n => n==null ? '' : '₩'+Math.round(n).toLocaleString('ko-KR');
+const manwon = k1000 => { const v = k1000*1000; const sign = v<0?'-':''; const a=Math.abs(v); return a>=1e8 ? `${sign}${Math.floor(a/1e8)}억 ${Math.round(a%1e8/1e4).toLocaleString('ko-KR')}만원` : `${sign}${Math.round(a/1e4).toLocaleString('ko-KR')}만원`; };
 
 function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function rnd(seed){let t=seed;return()=>{t|=0;t=t+0x6D2B79F5|0;let r=Math.imul(t^t>>>15,1|t);r=r+Math.imul(r^r>>>7,61|r)^r;return((r^r>>>14)>>>0)/4294967296}}
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DN = ['일','월','화','수','목','금','토'];
+const stamp = d => `${md(d)}(${DN[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+const lsGet = (k,def) => { try{ const v = localStorage.getItem(k); return v==null?def:JSON.parse(v); }catch(e){ return def; } };
+const lsSet = (k,v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 
-// ---- example data (deterministic) ----
-const subs = {}; // key week|store -> {status,time,by,photos:{},verdict:{},reason,best}
+// ---- 예시 데이터 (시범 버전) ----
+const subs = {};
 const NAMES = ['김지은','박서연','이민호','최유진','정하늘','강다은','윤서준','한소희'];
-function seed(){
+const at = (wk, r, maxDay) => { const d = addDays(W(wk).mon, Math.floor(r()*(maxDay+1))); d.setHours(10+Math.floor(r()*10), Math.floor(r()*60)); return d; };
+(function seed(){
   for(const s of STORES){
     const r = rnd(hash(s.name));
-    for(const w of [...OCT, ...NOV.slice(0,2)]){
+    for(const w of [...monthWeeks('10'), ...monthWeeks('11')]){
       const ok = r() < 0.82;
-      subs[w.key+'|'+s.name] = ok ? {status:'ok', time:'금 '+(14+Math.floor(r()*9))+':'+String(Math.floor(r()*60)).padStart(2,'0'), by:NAMES[Math.floor(r()*8)], photos:{}, verdict:{}, reason:'', best:r()<0.08, sample:true} : {status:'none', photos:{}, verdict:{}};
+      subs[w.key+'|'+s.name] = ok ? {status:'ok', at:at(w.key,r,4), by:NAMES[Math.floor(r()*8)], photos:{}, verdict:{}, check:{}, reason:'', best:r()<0.08, sample:true} : {status:'none', photos:{}, verdict:{}, check:{}};
     }
     const x = r();
-    const status = x < 0.22 ? 'none' : x < 0.58 ? 'wait' : x < 0.66 ? 'fix' : 'ok';
-    const days = ['월','화','수'];
-    subs[CUR+'|'+s.name] = status==='none' ? {status:'none', photos:{}, verdict:{}} :
-      {status, time:days[Math.floor(r()*3)]+' '+(10+Math.floor(r()*10))+':'+String(Math.floor(r()*60)).padStart(2,'0'), by:NAMES[Math.floor(r()*8)], photos:{}, verdict:{}, reason: status==='fix' ? '여성 벽장 TMP 라인이 시그니처와 섞여 있어요. 구분해서 다시 찍어 주세요.' : '', best:false, sample:true};
+    const status = x < 0.30 ? 'none' : x < 0.70 ? 'wait' : x < 0.78 ? 'fix' : 'ok';
+    subs[CUR+'|'+s.name] = status==='none' ? {status:'none', photos:{}, verdict:{}, check:{}} :
+      {status, at:at(CUR,r,1), by:NAMES[Math.floor(r()*8)], photos:{}, verdict:{}, check:{}, reason: status==='fix' ? '주간 착장 2: 다운점퍼 TMDJ64103 대신 다른 아우터가 착장되어 있어요.' : '', best:false, sample:true};
   }
-}
-seed();
+})();
 
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
-  atab:'status', atype:'A', filter:'all', q:'', detail:null,
+  atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
   draft:{}, camFor:null, popStamp:false, slideIdx:0, viewer:null,
   notices:[
-    {id:'n-A-11-3', week:'11월 3주차', type:'A', posted:'11/16(월)', due:'11/20(금) 23:59', slides:10},
-    {id:'n-D-11-3', week:'11월 3주차', type:'D', posted:'11/16(월)', due:'11/20(금) 23:59', slides:10}
+    {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
+    {week:'12-1', type:'A', posted:'11/30(월)'},{week:'12-1', type:'D', posted:'11/30(월)'}
   ],
-  nform:{week:'11월 4주차', type:'A', due:'11/27(금) 23:59', files:[], items:null},
-  awardMonth:'10', picks:{}, gift:'사은품 추가 제공', awards:[],
-  saved:{}, confirmDel:false, deleted:{}, toast:null
+  nform:{week:'12월 2주차', type:'A', due:'12/11(금) 23:59', files:[], items:null},
+  awardMonth:'11', picks:{}, gift:'사은품 추가 제공', awards:[],
+  savedOct:false, confirmDel:false, deletedOct:false,
+  dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
+  sales:null, salesWeek:'11-3', salesPeriod:'11/16~11/19', salesErr:'',
+  contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none',
+  aiKey: lsGet('rounding.aikey',''), aiBusy:false, aiErr:'', toast:null
 };
-const sub = name => subs[CUR+'|'+name];
+const sub = (name, wk=CUR) => subs[wk+'|'+name];
 const typeOf = name => STORES.find(s=>s.name===name).type;
 
-// ---- downloads ----
-// 파일 저장: 브라우저 기본 다운로드 사용
+// 파일 저장: 브라우저 기본 다운로드
 const dl = { save: async ({filename, data}) => {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
   const a = document.createElement('a'); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 5000);
-  return {status:'saved'};
 }};
+function toast(msg){ S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null;render()}, 2800); }
 
-function toast(msg){ S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null;render()}, 2600); }
-
-// ---- icons ----
 const I = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
   store:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  trend:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
   doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
   gift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v7h14v-7M12 8v12M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>',
   folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg>'
 };
 
-// ---- rendering ----
+// ---- 화면 ----
 function render(){
   const root = document.getElementById('root');
   if(!S.role){ root.innerHTML = `<div class="app nologin"><div class="wrap">${vLogin()}</div></div>`; return; }
   const admin = S.role==='admin';
   const tabs = admin
-    ? [['status','현황',I.chart],['notice','공지',I.doc],['award','포상',I.gift],['save','사진 저장',I.folder]]
+    ? [['status','현황',I.chart],['notice','공지',I.doc],['award','포상',I.gift],['sales','판매 분석',I.trend],['save','사진 저장',I.folder]]
     : [['home','홈',I.home],['upload','업로드',I.cam],['mine','내 매장',I.store]];
   const cur = admin ? S.atab : S.tab;
-  const title = admin ? '관리자' : S.store;
-  const body = admin ? ({status:vStatus,notice:vNotice,award:vAward,save:vSave})[S.atab]() : ({home:vHome,upload:vUpload,mine:vMine})[S.tab]();
-  root.innerHTML = `<div class="app">
+  const body = admin ? ({status:vStatus,notice:vNotice,award:vAward,sales:vSales,save:vSave})[S.atab]() : ({home:vHome,upload:vUpload,mine:vMine})[S.tab]();
+  root.innerHTML = `<div class="app ${admin?'wide':''}">
     <header class="top"><div class="wrap">
-      <h1>${esc(title)}</h1>
+      <h1>${esc(admin ? '관리자' : S.store)}</h1>
       ${admin ? '<span class="chip admin">관리자</span>' : `<span class="chip">${TYPE[typeOf(S.store)]} · ${esc(S.account)}</span>`}
       <button class="linkbtn" data-act="logout">로그아웃</button>
     </div></header>
     <main class="wrap">${body}<p class="banner">시범 버전 · 매장 상태와 사진은 예시 데이터</p></main>
     <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span></button>`).join('')}</div></nav>
     ${S.detail ? vDetail() : ''}
+    ${S.cmp ? vCompare() : ''}
+    ${S.fb ? vFeedback() : ''}
     ${S.viewer ? vViewer() : ''}
     ${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}
   </div>`;
@@ -305,30 +406,32 @@ function render(){
 }
 
 function vViewer(){
-  const {t,i} = S.viewer;
+  const {week,t,i} = S.viewer, m = manualOf(week,t), n = m.titles.length;
   return `<div class="viewer" role="dialog" aria-label="주간 매뉴얼 크게 보기">
-    <div class="vt"><b>${String(i).padStart(2,'0')} · ${esc(SLIDE_T[i-1])}</b><button data-act="vclose">닫기</button></div>
-    <div class="vimg"><img src="${slideSrc(t,i)}" alt="${esc(SLIDE_T[i-1])}"></div>
-    <div class="vb"><button data-vnav="-1" ${i<=1?'disabled':''}>이전</button><span class="num small">${i} / 10</span><button data-vnav="1" ${i>=10?'disabled':''}>다음</button></div>
+    <div class="vt"><b>${String(i).padStart(2,'0')} · ${esc(m.titles[i-1])}</b><button data-act="vclose">닫기</button></div>
+    <div class="vimg"><img src="${m.src(i)}" alt="${esc(m.titles[i-1])}"></div>
+    <div class="vb"><button data-vnav="-1" ${i<=1?'disabled':''}>이전</button><span class="num small">${i} / ${n}</span><button data-vnav="1" ${i>=n?'disabled':''}>다음</button></div>
   </div>`;
 }
 function restoreSlides(){
   const el = document.getElementById('slides'); if(!el || !el.firstElementChild) return;
+  const m = manualOf(CUR, typeOf(S.store)), n = m.titles.length;
   const w = el.firstElementChild.getBoundingClientRect().width + 10;
   el.scrollLeft = S.slideIdx * w;
   el.addEventListener('scroll', ()=>{
-    const k = Math.max(0, Math.min(9, Math.round(el.scrollLeft / w)));
+    const k = Math.max(0, Math.min(n-1, Math.round(el.scrollLeft / w)));
     if(k===S.slideIdx) return; S.slideIdx = k;
-    document.getElementById('slideNo').textContent = (k+1)+' / 10';
-    document.getElementById('slideT').textContent = SLIDE_T[k];
+    document.getElementById('slideNo').textContent = (k+1)+' / '+n;
+    document.getElementById('slideT').textContent = m.titles[k];
     [...document.getElementById('dots').children].forEach((d,j)=>d.classList.toggle('on', j===k));
   }, {passive:true});
 }
+
 function vLogin(){
   const mode = S.loginMode || 'store';
   const pick = S.loginStore || '롯데잠실';
   return `<div class="login">
-    <div class="stack"><span class="brand">TAYLORMADE · 라운딩</span><h2>매장 연출 시행 체크</h2><p class="muted">주간 VM 매뉴얼을 확인하고, 매장 사진을 바로 올려 주세요.</p></div>
+    <div class="stack"><span class="brand">TAYLORMADE · 매장 연출</span><h2>매장 연출 시행 체크</h2><p class="muted">주간 VM 매뉴얼을 확인하고, 매장 사진을 바로 올려 주세요.</p></div>
     <div class="seg" role="group" aria-label="로그인 유형">
       <button data-login="store" aria-pressed="${mode==='store'}">매장</button>
       <button data-login="admin" aria-pressed="${mode==='admin'}">관리자</button>
@@ -346,82 +449,80 @@ function vLogin(){
   </div>`;
 }
 
-// ---- store views ----
-function itemsFor(name){ return ITEMS[typeOf(name)]; }
+// ---- 매장 화면 ----
+function dday(k){ const d = Math.ceil((dueOf(k) - Date.now())/DAYMS); return d>0 ? `D-${d}` : d===0 ? 'D-day' : '마감'; }
 function vHome(){
-  const s = sub(S.store), t = typeOf(S.store), n = S.notices.find(x=>x.type===t);
+  const t = typeOf(S.store), s = sub(S.store), m = manualOf(CUR,t), n = m.titles.length;
   const [lab,cls] = ST[s.status];
-  const its = itemsFor(S.store);
   return `<section class="card stack" style="gap:12px">
       <div class="row between"><span class="eyebrow">이번 주 공지 · ${TYPE[t]}</span><span class="pill ${cls}">${lab}</span></div>
-      <h2>${n.week} VM 매뉴얼</h2>
-      <div class="row between small"><span class="muted">마감 ${n.due}</span>${s.status==='none'||s.status==='fix'?'<span class="dday">D-2</span>':''}</div>
+      <h2>${W(CUR).label} VM 매뉴얼</h2>
+      <div class="row between small"><span class="muted">마감 ${dueLabel(CUR)}</span>${s.status==='none'||s.status==='fix'?`<span class="dday">${dday(CUR)}</span>`:''}</div>
       ${s.status==='fix' ? `<div class="card soft small"><b style="color:var(--amber)">보완 요청</b><br>${esc(s.reason)}</div>`:''}
       ${s.status==='none'||s.status==='fix' ? `<button class="btn" data-tab="upload">${I.cam.replace('<svg','<svg width="20" height="20"')} 사진 올리기</button>`
         : `<button class="btn ghost" data-tab="mine">제출 기록 보기</button>`}
     </section>
     <section class="card" style="padding:16px 0 14px">
-      <div class="row between pin"><h3>주간 매뉴얼</h3><span class="small muted num" id="slideNo">${S.slideIdx+1} / 10</span></div>
-      <div class="slides" id="slides">${SLIDE_T.map((tt,i)=>`<button data-slide="${i+1}" aria-label="${i+1}번 장표 ${esc(tt)} 크게 보기"><img src="${slideSrc(t,i+1)}" alt="${esc(tt)}" loading="${i<2?'eager':'lazy'}"></button>`).join('')}</div>
-      <div class="row between pin small"><b id="slideT">${SLIDE_T[S.slideIdx]}</b><span class="muted">눌러서 크게 보기</span></div>
-      <div class="dots pin" id="dots" style="margin-top:8px">${SLIDE_T.map((_,i)=>`<i class="${i===S.slideIdx?'on':''}"></i>`).join('')}</div>
+      <div class="row between pin"><h3>주간 매뉴얼</h3><span class="small muted num" id="slideNo">${S.slideIdx+1} / ${n}</span></div>
+      <div class="slides" id="slides">${m.titles.map((tt,i)=>`<button data-slide="${i+1}" aria-label="${i+1}번 장표 ${esc(tt)} 크게 보기"><img src="${m.src(i+1)}" alt="${esc(tt)}" loading="${i<2?'eager':'lazy'}"></button>`).join('')}</div>
+      <div class="row between pin small"><b id="slideT">${esc(m.titles[S.slideIdx]||'')}</b><span class="muted">눌러서 크게 보기</span></div>
+      <div class="dots pin" id="dots" style="margin-top:8px">${m.titles.map((_,i)=>`<i class="${i===S.slideIdx?'on':''}"></i>`).join('')}</div>
     </section>
-    <section class="card soft row between"><div><span class="eyebrow">이번 달 스탬프</span><div style="font-weight:700;font-size:18px" class="num">${stampCount(S.store,NOV)} / 4</div></div><button class="btn sm line" data-tab="mine">스탬프판</button></section>`;
+    <section class="card soft row between"><div><span class="eyebrow">12월 스탬프</span><div style="font-weight:700;font-size:18px" class="num">${stampCount(S.store,monthWeeks('12'))} / 4</div></div><button class="btn sm line" data-tab="mine">스탬프판</button></section>`;
 }
 
 function vUpload(){
-  const s = sub(S.store), its = itemsFor(S.store);
+  const s = sub(S.store), its = itemsOf(CUR, typeOf(S.store)), m = manualOf(CUR, typeOf(S.store));
   if(s.status==='wait' || s.status==='ok'){
     return `<section class="card stack" style="gap:10px;text-align:center;padding:28px 16px">
       <div style="margin:0 auto;width:56px;height:56px;border-radius:50%;background:var(--green-soft);color:var(--green);display:flex;align-items:center;justify-content:center">${I.check.replace('<svg','<svg width="28" height="28"')}</div>
       <h2>${s.status==='ok'?'승인되었습니다':'제출했습니다'}</h2>
-      <p class="muted small">${s.status==='ok'?'이번 주 스탬프를 받았어요.':'관리자 검수 후 승인되면 스탬프가 지급됩니다.'}<br>${esc(s.time||'')} · ${esc(s.by||'')}</p>
+      <p class="muted small">${s.status==='ok'?'이번 주 스탬프를 받았어요.':'관리자 검수 후 승인되면 스탬프가 지급됩니다.'}<br>${s.at?stamp(s.at):''} · ${esc(s.by||'')}</p>
     </section>`;
   }
   const done = its.filter((it,i)=>S.draft[i]).length;
   const reqLeft = its.filter((it,i)=>it.req && !S.draft[i]).length;
   return `<section class="stack" style="gap:6px">
-      <div class="row between"><h3>촬영 항목</h3><span class="small muted num">${done} / ${its.length}</span></div>
+      <div class="row between"><h3>촬영 항목 · ${W(CUR).label}</h3><span class="small muted num">${done} / ${its.length}</span></div>
       <div class="progress"><i style="width:${Math.round(done/its.length*100)}%"></i></div>
     </section>
     <section class="card" style="padding-block:4px">
       ${its.map((it,i)=>`<div class="item">
-        ${S.draft[i] ? `<div class="thumb"><img src="${S.draft[i].url}" alt="${esc(it.n)} 사진"></div>` : `<button class="thumb" data-slide="${parseInt(it.slide)}" aria-label="${esc(it.n)} 기준 장표 보기"><img src="${slideSrc(typeOf(S.store),parseInt(it.slide))}" alt=""><em>기준</em></button>`}
+        ${S.draft[i] ? `<div class="thumb"><img src="${S.draft[i].url}" alt="${esc(it.n)} 사진"></div>` : `<button class="thumb" data-slide="${it.slide}" aria-label="${esc(it.n)} 기준 장표 보기"><img src="${m.src(it.slide)}" alt=""><em>기준</em></button>`}
         <div class="t"><b>${esc(it.n)}${it.req?'<span class="req">필수</span>':''}</b><span>${esc(it.d)}</span></div>
         <button class="camera ${S.draft[i]?'done':''}" data-shoot="${i}">${S.draft[i]?'다시 찍기':'촬영'}</button>
       </div>`).join('')}
     </section>
-    <label class="f" for="memo">메모 (선택)<input class="input" id="memo" placeholder="예: POP 미입고" value="${esc(S.memo||'')}"></label>
+    <label class="f" for="memo">메모 (선택)<input class="input" id="memo" placeholder="예: 패딩 큐롯 미입고" value="${esc(S.memo||'')}"></label>
     <button class="btn" data-act="submit" ${reqLeft?'disabled':''}>${reqLeft?`필수 항목 ${reqLeft}개 남음`:'제출하기'}</button>`;
 }
 
 function stampCount(name, weeks){ return weeks.filter(w=>subs[w.key+'|'+name]?.status==='ok').length; }
 function vMine(){
-  const hist = NOV.slice(0,3).map(w=>({w, s:subs[w.key+'|'+S.store]})).reverse();
+  const hist = [...monthWeeks('11'), W(CUR)].map(w=>({w, s:subs[w.key+'|'+S.store]})).reverse();
   const myAwards = S.awards.filter(a=>a.store===S.store);
   return `<section class="card stack" style="gap:14px">
-      <div class="row between"><h3>11월 스탬프판</h3><span class="small muted">4개 모으면 포상 후보</span></div>
-      <div class="stamps">${NOV.map((w,i)=>{const on=subs[w.key+'|'+S.store]?.status==='ok';return `<div class="stamp ${on?'on':''} ${on&&S.popStamp&&w.key===CUR?'pop':''}">${on?I.check:''}<span>${i+1}주</span></div>`}).join('')}</div>
+      <div class="row between"><h3>12월 스탬프판</h3><span class="small muted">4개 모으면 포상 후보</span></div>
+      <div class="stamps">${monthWeeks('12').map((w,i)=>{const on=subs[w.key+'|'+S.store]?.status==='ok';return `<div class="stamp ${on?'on':''} ${on&&S.popStamp&&w.key===CUR?'pop':''}">${on?I.check:''}<span>${i+1}주</span></div>`}).join('')}</div>
     </section>
     <section class="card"><h3 style="margin-bottom:6px">포상 이력</h3>
       ${myAwards.length ? myAwards.map(a=>`<div class="row between small" style="padding:6px 0"><span>${a.month}월 우수 매장</span><b>${esc(a.gift)}</b></div>`).join('') : '<p class="small muted" style="margin:0">아직 포상 이력이 없어요. 한 달 공지를 모두 금요일까지 올리면 포상 후보가 됩니다.</p>'}
     </section>
     <section><h3 style="margin-bottom:8px">제출 기록</h3><div class="list">
-      ${hist.map(({w,s})=>{const [l,c]=ST[s.status];return `<div class="li"><div class="nm"><b>${w.label}</b><span>${s.time?esc(s.time)+' · '+esc(s.by):'기한 내 제출 없음'}</span></div><span class="pill ${c}">${l}</span></div>`}).join('')}
+      ${hist.map(({w,s})=>{const [l,c]=ST[s.status];return `<div class="li"><div class="nm"><b>${w.label}</b><span>${s.at?stamp(s.at)+' · '+esc(s.by):'기한 내 제출 없음'}</span></div><span class="pill ${c}">${l}</span></div>`}).join('')}
     </div></section>`;
 }
 
-// ---- admin views ----
-function countsFor(t){
+// ---- 관리자: 현황 ----
+function countsFor(t, wk=CUR){
   const list = STORES.filter(s=>s.type===t);
   const c = {all:list.length,none:0,wait:0,fix:0,ok:0};
-  list.forEach(s=>c[sub(s.name).status]++);
+  list.forEach(s=>c[sub(s.name,wk).status]++);
   return c;
 }
 function vStatus(){
   const c = countsFor(S.atype);
-  const up = c.all - c.none, rate = Math.round(up/c.all*100);
-  const n = S.notices.find(x=>x.type===S.atype && x.week==='11월 3주차');
+  const rate = Math.round((c.all - c.none)/c.all*100);
   let list = STORES.filter(s=>s.type===S.atype);
   if(S.filter!=='all') list = list.filter(s=>sub(s.name).status===S.filter);
   if(S.q) list = list.filter(s=>s.name.includes(S.q) || s.region.includes(S.q));
@@ -429,7 +530,7 @@ function vStatus(){
   list.sort((a,b)=>order[sub(a.name).status]-order[sub(b.name).status] || a.name.localeCompare(b.name,'ko'));
   return `<div class="seg" role="group" aria-label="공지 구분">${['A','D'].map(t=>`<button data-atype="${t}" aria-pressed="${S.atype===t}">${TYPE[t]} · ${STORES.filter(s=>s.type===t).length}</button>`).join('')}</div>
     <section class="card stack" style="gap:14px">
-      <div class="row between"><div><span class="eyebrow">${n.week} · 마감 ${n.due}</span><div style="font-size:28px;font-weight:700;line-height:1.2" class="num">업로드율 ${rate}%</div></div></div>
+      <div><span class="eyebrow">${W(CUR).label} · 마감 ${dueLabel(CUR)}</span><div style="font-size:28px;font-weight:700;line-height:1.2" class="num">업로드율 ${rate}%</div></div>
       <div class="progress"><i style="width:${rate}%"></i></div>
       <div class="stats">
         <div class="stat"><b>${c.all}</b><span>전체</span></div>
@@ -437,41 +538,147 @@ function vStatus(){
         <div class="stat"><b>${c.wait}</b><span>검수 대기</span></div>
         <div class="stat"><b style="color:var(--green)">${c.ok}</b><span>승인</span></div>
       </div>
-      ${c.none ? `<button class="btn sm line" style="width:100%" data-act="remind">미제출 ${c.none}개 매장에 리마인드 보내기</button>` : ''}
+      <button class="btn sm" style="width:100%" data-act="openfb">미제출·보완 매장에 피드백 보내기 (${c.none+c.fix}곳)</button>
     </section>
     <div class="filters" role="group" aria-label="상태 필터">
       ${[['all','전체',c.all],['none','미제출',c.none],['fix','보완 요청',c.fix],['wait','검수 대기',c.wait],['ok','승인',c.ok]].map(([k,l,v])=>`<button data-filter="${k}" aria-pressed="${S.filter===k}">${l} <span class="num">${v}</span></button>`).join('')}
     </div>
     <input class="input" id="q" type="search" placeholder="매장명 또는 지역 검색" value="${esc(S.q)}">
-    <div class="list">${list.length ? list.map(s=>{const x=sub(s.name);const [l,cl]=ST[x.status];return `<button class="li" data-open="${esc(s.name)}"><div class="nm"><b>${esc(s.name)}</b><span>${esc(s.region)}${x.time?' · '+esc(x.time)+' '+esc(x.by):''}</span></div><span class="pill ${cl}">${l}</span></button>`}).join('') : '<div class="empty">조건에 맞는 매장이 없어요</div>'}</div>`;
+    <div class="list">${list.length ? list.map(s=>{const x=sub(s.name);const [l,cl]=ST[x.status];return `<button class="li" data-open="${esc(s.name)}"><div class="nm"><b>${esc(s.name)}</b><span>${esc(s.region)}${x.at?' · '+stamp(x.at)+' '+esc(x.by):''}</span></div><span class="pill ${cl}">${l}</span></button>`}).join('') : '<div class="empty">조건에 맞는 매장이 없어요</div>'}</div>`;
 }
 
 function vDetail(){
-  const name = S.detail, s = sub(name), st = STORES.find(x=>x.name===name), its = itemsFor(name);
+  const name = S.detail, s = sub(name), st = STORES.find(x=>x.name===name), its = itemsOf(CUR, st.type), m = manualOf(CUR, st.type);
   const [l,cl] = ST[s.status];
-  const hasPhotos = s.status!=='none';
+  const has = s.status!=='none';
   return `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-label="${esc(name)} 상세" data-stop>
     <div class="grab"></div>
     <div class="row between"><div><h2 style="margin:0">${esc(name)}</h2><span class="small muted">${TYPE[st.type]} · ${esc(st.region)} · <span class="num">${esc(st.tel)}</span></span></div><span class="pill ${cl}">${l}</span></div>
-    ${hasPhotos ? `<p class="small muted" style="margin:0">${esc(s.time)} · ${esc(s.by)} 업로드${s.memo?' · 메모: '+esc(s.memo):''}</p>
-    <div class="ph">${its.map((it,i)=>{const v=s.verdict[i];const p=s.photos[i];return `<div class="phc">
+    ${has ? `<p class="small muted" style="margin:0">${W(CUR).label} · ${stamp(s.at)} · ${esc(s.by)} 업로드${s.memo?' · 메모: '+esc(s.memo):''}</p>
+    <p class="small" style="margin:0">사진마다 <b>가이드 비교</b>를 눌러 매뉴얼 장표와 나란히 보고, 품번별로 맞는지 체크하세요.</p>
+    <div class="ph">${its.map((it,i)=>{const v=s.verdict[i];const p=s.photos[i];const diffs=Object.values(s.check[i]||{}).filter(x=>x==='diff').length;return `<div class="phc">
       <div class="img ${p?'':'sample'}">${p?`<img src="${p}" alt="${esc(it.n)}">`:(s.sample?`예시 사진<br>${esc(it.n)}`:'사진 없음')}</div>
       <div class="cap"><b>${esc(it.n)} <span class="muted num" style="font-weight:500">· 장표 ${it.slide}</span></b>
-      <div class="vd"><button data-vd="${i}|ok" class="${v==='ok'?'on-ok':''}">적합</button><button data-vd="${i}|fix" class="${v==='fix'?'on-fix':''}">보완</button></div></div></div>`}).join('')}</div>
-    <label class="f" for="reason">보완 사유 (보완 요청 시 매장에 전달)<textarea class="input" id="reason" placeholder="예: 여성 벽장 TMP 라인이 섞여 있어요">${esc(s.reason||'')}</textarea></label>
+      ${v?`<span class="small" style="color:var(${v==='ok'?'--green':'--amber'});font-weight:700">${v==='ok'?'가이드와 같음':'다른 부분 '+(diffs||'')+(diffs?'개':'있음')}</span>`:''}
+      <button class="btn sm line" style="width:100%" data-cmp="${i}">가이드 비교</button></div></div>`}).join('')}</div>
+    <label class="f" for="reason">보완 사유 (보완 요청 시 매장에 전달)<textarea class="input" id="reason" placeholder="가이드 비교에서 '다름'을 고르면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
     <label class="check" style="border:1px solid var(--line);border-radius:10px"><input type="checkbox" id="best" ${s.best?'checked':''}> <span><b>베스트 VM</b><br><span class="small muted">포상 선정 때 참고합니다</span></span></label>
     <div class="row"><button class="btn warn" data-act="fix">보완 요청</button><button class="btn" data-act="approve">승인</button></div>
-    ${dl ? `<button class="btn line" data-act="saveone">${I.folder.replace('<svg','<svg width="18" height="18"')} 이 매장 사진 저장 (ZIP)</button>` : ''}`
-    : `<div class="empty">아직 업로드하지 않았어요</div><button class="btn line" data-act="remindone">이 매장에 리마인드 보내기</button>`}
+    <button class="btn line" data-act="saveone">${I.folder.replace('<svg','<svg width="18" height="18"')} 이 매장 사진 저장 (ZIP)</button>`
+    : `<div class="empty">아직 업로드하지 않았어요</div><button class="btn line" data-act="openfb">피드백 보내기</button>`}
     <button class="btn ghost" data-act="close">닫기</button>
   </div></div>`;
 }
 
+// ---- 가이드 vs 매장 사진 비교 ----
+function vCompare(){
+  const {store, i} = S.cmp, st = STORES.find(x=>x.name===store), s = sub(store), it = itemsOf(CUR, st.type)[i], m = manualOf(CUR, st.type);
+  const chk = s.check[i] || (s.check[i] = {});
+  const rows = it.codes ? it.codes.map(c=>({key:c, p:prod(c), alt: it.alt && it.alt[c]})) : [{key:'연출', label:it.d}];
+  const photo = s.photos[i];
+  return `<div class="viewer light" role="dialog" aria-label="가이드 비교">
+    <div class="vt"><b>${esc(store)} · ${esc(it.n)}</b><button data-act="cmpclose">닫기</button></div>
+    <div class="cmpbody">
+      <div class="pair">
+        <figure><figcaption>가이드 · 장표 ${it.slide}</figcaption><button class="pimg" data-slide-admin="${it.slide}"><img src="${m.src(it.slide)}" alt="가이드 장표"></button></figure>
+        <figure><figcaption>매장 사진${s.at?' · '+stamp(s.at):''}</figcaption><div class="pimg ${photo?'':'sample'}">${photo?`<img src="${photo}" alt="매장 사진">`:'예시 데이터라 실제 매장 사진이 없어요'}</div></figure>
+      </div>
+      <section class="stack" style="gap:8px">
+        <div class="row between"><h3>${it.codes?'착장 품번 체크':'연출 체크'}</h3><span class="small muted">맞음 / 다름</span></div>
+        <div class="list">${rows.map(r=>{const v=chk[r.key];return `<div class="crow">
+          <div class="nm"><b class="num">${esc(r.key)}${r.p&&r.p.kind?` <span class="muted" style="font-weight:500">${esc(r.p.kind)}</span>`:''}</b>
+          <span>${r.p ? (r.p.price?won(r.p.price):'상품설명서에 없음') : esc(r.label)}${r.alt?` · 대체 ${esc(r.alt)}`:''}</span>
+          ${chk['note:'+r.key]?`<span style="color:var(--amber)">${esc(chk['note:'+r.key])}</span>`:''}</div>
+          <div class="vd"><button data-ck="${esc(r.key)}|ok" class="${v==='ok'?'on-ok':''}">맞음</button><button data-ck="${esc(r.key)}|diff" class="${v==='diff'?'on-fix':''}">다름</button></div>
+        </div>`}).join('')}</div>
+      </section>
+      <section class="card soft stack" style="gap:8px">
+        <div class="row between"><b class="small">AI 자동 비교</b>${S.aiKey?'<span class="small muted">연결됨</span>':''}</div>
+        ${S.aiKey ? `<p class="small muted" style="margin:0">가이드 장표와 매장 사진을 AI가 비교해 위 체크를 미리 채웁니다. 결과는 꼭 눈으로 확인해 주세요. 1회 비교에 몇십 원 정도의 API 요금이 듭니다.</p>
+          <button class="btn sm" style="width:100%" data-act="ai" ${photo&&!S.aiBusy?'':'disabled'}>${S.aiBusy?'비교하는 중…':photo?'AI로 비교하기':'실제 매장 사진이 있어야 비교할 수 있어요'}</button>
+          ${S.aiErr?`<p class="small" style="margin:0;color:var(--red)">${esc(S.aiErr)}</p>`:''}
+          <button class="linkbtn" data-act="aikeyclear" style="align-self:flex-start;padding:0">API 키 지우기</button>`
+        : `<p class="small muted" style="margin:0">Anthropic API 키를 넣으면 사진 비교를 AI가 먼저 해 줍니다. 키는 이 기기에만 저장됩니다.</p>
+          <div class="row"><input class="input" id="aikey" type="password" placeholder="sk-ant-…" autocomplete="off" style="flex:1"><button class="btn sm" data-act="aikeysave">저장</button></div>`}
+      </section>
+    </div>
+    <div class="vb2"><button class="btn ghost" data-act="cmpclose">취소</button><button class="btn" data-act="cmpsave">비교 결과 저장</button></div>
+  </div>`;
+}
+
+async function toB64(src){
+  const blob = src instanceof Blob ? src : await (await fetch(src)).blob();
+  const buf = new Uint8Array(await blob.arrayBuffer()); let s=''; for(let i=0;i<buf.length;i+=0x8000) s+=String.fromCharCode(...buf.subarray(i,i+0x8000));
+  return {data:btoa(s), type: blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'};
+}
+async function aiCompare(){
+  const {store, i} = S.cmp, st = STORES.find(x=>x.name===store), s = sub(store), it = itemsOf(CUR, st.type)[i], m = manualOf(CUR, st.type);
+  const blob = s.photoBlobs && s.photoBlobs[i]; if(!blob) return;
+  S.aiBusy = true; S.aiErr=''; render();
+  try{
+    const [g, p] = await Promise.all([toB64(m.src(it.slide)), toB64(blob)]);
+    const list = it.codes ? it.codes.map(c=>{const x=prod(c);return `- ${c} (${x.kind||'상품'}${it.alt&&it.alt[c]?`, 대체 허용 ${it.alt[c]}`:''})`}).join('\n') : `- 연출: ${it.d}`;
+    const prompt = `첫 번째 이미지는 본사가 공지한 VM 매뉴얼 장표(가이드)이고, 두 번째 이미지는 매장에서 찍은 실제 연출 사진입니다.\n항목: ${it.n} (${it.d})\n확인할 목록:\n${list}\n\n목록의 각 줄이 매장 사진에서 가이드와 같은 상품(형태·색상·착장 위치)으로 보이는지 판단하세요. 보이지 않거나 다른 상품이면 diff, 사진으로 판단이 어려우면 unclear.\nJSON만 답하세요: {"items":[{"code":"목록의 품번 또는 연출","status":"ok|diff|unclear","note":"다르면 무엇이 다른지 한 줄"}],"summary":"한 줄 요약"}`;
+    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:1000, messages:[{role:'user', content:[
+        {type:'image', source:{type:'base64', media_type:g.type, data:g.data}},
+        {type:'image', source:{type:'base64', media_type:p.type, data:p.data}},
+        {type:'text', text:prompt}]}]})});
+    const j = await res.json();
+    if(!res.ok) throw new Error(j.error?.message || ('HTTP '+res.status));
+    const txt = (j.content||[]).map(c=>c.text||'').join('');
+    const out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+    const chk = s.check[i] || (s.check[i]={});
+    for(const r of out.items||[]){ const key = it.codes ? r.code : '연출'; if(r.status==='ok'||r.status==='diff') chk[key]=r.status; if(r.note && r.status!=='ok') chk['note:'+key]=r.note; }
+    toast('AI 비교 결과를 채웠어요: ' + (out.summary||'확인해 주세요'));
+  }catch(e){ S.aiErr = 'AI 비교에 실패했어요. ' + (e.message||'') ; }
+  S.aiBusy=false; render();
+}
+
+// ---- 피드백 (미제출·보완 매장) ----
+const APP_URL = 'https://hyoit0124.github.io/AI-agent-team/taylormade-rounding-app/';
+function fbDefault(){ return `[테일러메이드 VM] {매장} 매장님, ${W(CUR).label} VM 매뉴얼 사진이 아직 확인되지 않았어요. ${dueLabel(CUR)}까지 매장 연출 앱에서 올려 주세요.\n{보완}\n앱: ${APP_URL}`; }
+function fbText(name){
+  const s = sub(name);
+  return (S.fbMsg ?? fbDefault()).replace('{매장}', name).replace('{보완}', s && s.status==='fix' && s.reason ? '보완 요청: '+s.reason : '').replace(/\n\n+/g,'\n');
+}
+function vFeedback(){
+  const targets = STORES.filter(s=>{const x=sub(s.name).status; return S.fbTarget==='both' ? (x==='none'||x==='fix') : x===S.fbTarget;});
+  const withC = targets.filter(s=>S.contacts[s.name]);
+  const phones = withC.map(s=>S.contacts[s.name]).filter(c=>!c.includes('@'));
+  const mails = withC.map(s=>S.contacts[s.name]).filter(c=>c.includes('@'));
+  return `<div class="sheet-bg" data-act="fbclose"><div class="sheet" role="dialog" aria-label="피드백 보내기" data-stop>
+    <div class="grab"></div>
+    <h2 style="margin:0">피드백 보내기</h2>
+    <div class="seg" role="group" aria-label="대상">${[['none','미제출'],['fix','보완 요청'],['both','둘 다']].map(([k,l])=>`<button data-fbt="${k}" aria-pressed="${S.fbTarget===k}">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0">대상 ${targets.length}곳 · 연락처 있는 매장 ${withC.length}곳 (휴대폰 ${phones.length} · 이메일 ${mails.length})</p>
+    <label class="f" for="fbmsg">메시지 ({매장}·{보완} 자리에 매장별 내용이 들어갑니다)<textarea class="input" id="fbmsg" style="min-height:110px">${esc(S.fbMsg ?? fbDefault())}</textarea></label>
+    <div class="row" style="flex-wrap:wrap">
+      ${mails.length?`<button class="btn sm line" data-act="mailall">이메일 한 번에 (${mails.length})</button>`:''}
+      ${phones.length?`<button class="btn sm line" data-act="copyphones">휴대폰 번호 복사 (${phones.length})</button>`:''}
+      <button class="btn sm line" data-act="copymsg">메시지 복사</button>
+    </div>
+    <div class="list">${targets.map(s=>{const c=S.contacts[s.name];const [l,cl]=ST[sub(s.name).status];return `<div class="crow">
+      <div class="nm"><b>${esc(s.name)} <span class="pill ${cl}" style="margin-left:4px">${l}</span></b><span class="num">${c?esc(c):'연락처 없음 · 매장 전화 '+esc(s.tel)}</span></div>
+      ${c ? `<button class="btn sm line" data-act="sendone" data-name="${esc(s.name)}">${c.includes('@')?'메일':'문자'}</button>` : ''}
+    </div>`}).join('') || '<div class="empty">대상 매장이 없어요</div>'}</div>
+    <details class="card soft"><summary class="small" style="font-weight:700;cursor:pointer">연락처 입력 · 수정</summary>
+      <p class="small muted">한 줄에 <b>매장명,휴대폰 또는 이메일</b> 형식으로 붙여 넣으세요. 이 기기에만 저장되고 GitHub에는 올라가지 않습니다.</p>
+      <textarea class="input" id="contacts" style="min-height:120px" placeholder="롯데잠실,010-1234-5678&#10;죽전(대),jukjeon@example.com">${esc(Object.entries(S.contacts).map(([k,v])=>k+','+v).join('\n'))}</textarea>
+      <button class="btn sm" style="margin-top:8px" data-act="savecontacts">연락처 저장</button>
+    </details>
+    <p class="small muted" style="margin:0">문자·메일 버튼은 휴대폰의 문자 앱 / 메일 앱을 내용이 채워진 상태로 엽니다. 버튼 없이 한 번에 자동 발송하려면 문자 발송 서비스(유료) 연결이 필요합니다.</p>
+    <button class="btn ghost" data-act="fbclose">닫기</button>
+  </div></div>`;
+}
+
+// ---- 공지 ----
 function vNotice(){
   const f = S.nform;
-  if(!f.items) f.items = ITEMS[f.type].map(x=>({...x}));
+  if(!f.items) f.items = itemsOf(CUR, f.type).map(x=>({...x}));
   return `<section><h3 style="margin-bottom:8px">발행된 공지</h3><div class="list">
-      ${S.notices.slice().reverse().map(n=>{const c=countsFor(n.type);return `<div class="li"><div class="nm"><b>${n.week} · ${TYPE[n.type]}</b><span>${n.posted} 발행 · 마감 ${n.due}</span></div><span class="small muted num">${n.week==='11월 3주차'?(c.all-c.none)+'/'+c.all:'0/'+c.all}</span></div>`}).join('')}
+      <div class="li"><div class="nm"><b>12월 2주차</b><span>매뉴얼 파일 등록 전 · 마감 ${dueLabel('12-2')}</span></div><span class="pill s-wait">등록 대기</span></div>
+      ${S.notices.slice().reverse().map(n=>{const c=W(n.week)?countsFor(n.type,n.week):{all:STORES.filter(s=>s.type===n.type).length,none:STORES.filter(s=>s.type===n.type).length};return `<div class="li"><div class="nm"><b>${W(n.week)?W(n.week).label:esc(n.week)} · ${TYPE[n.type]}</b><span>${esc(n.posted)} 발행 · 마감 ${W(n.week)?dueLabel(n.week):esc(n.due)} · 장표 ${MANUALS[n.week]?MANUALS[n.week][n.type].titles.length:(n.slides||'-')}장</span></div><span class="small muted num">${c.all-c.none}/${c.all}</span></div>`}).join('')}
     </div></section>
     <section class="card stack" style="gap:14px">
       <h3>새 공지 등록</h3>
@@ -482,57 +689,152 @@ function vNotice(){
         <button class="btn line" data-act="pickfile">${f.files.length?`${f.files.length}개 선택됨 · 다시 고르기`:'파일 선택'}</button>
         ${f.files.length?`<span class="small muted">${f.files.map(esc).join(', ')}</span>`:''}</div>
       <div class="stack" style="gap:0"><div class="row between"><span class="f">촬영 항목</span><span class="small muted">지난주 구성 불러옴</span></div>
-        <div class="list" style="margin-top:6px">${f.items.map((it,i)=>`<div class="check"><input type="checkbox" data-nreq="${i}" ${it.req?'checked':''} aria-label="${esc(it.n)} 필수"><div style="flex:1;min-width:0"><b class="small">${esc(it.n)}</b><div class="small muted">${esc(it.d)}</div></div><span class="small muted">${it.req?'필수':'선택'}</span></div>`).join('')}</div></div>
+        <div class="list" style="margin-top:6px">${f.items.map((it,i)=>`<div class="check"><input type="checkbox" data-nreq="${i}" ${it.req?'checked':''} aria-label="${esc(it.n)} 필수"><div style="flex:1;min-width:0"><b class="small">${esc(it.n)}</b><div class="small muted">${esc(it.d)}${it.codes?` · 품번 ${it.codes.length}개`:''}</div></div><span class="small muted">${it.req?'필수':'선택'}</span></div>`).join('')}</div></div>
       ${f.type==='A' ? `<button class="btn ghost" data-act="copyD">대리점용 복사해서 백화점용 만들기</button>` : ''}
       <button class="btn" data-act="publish">발행하기</button>
     </section>`;
 }
 
+// ---- 포상 ----
 function candidates(month, t){
-  const weeks = month==='10'?OCT:NOV;
-  return STORES.filter(s=>s.type===t && stampCount(s.name,weeks)===4).map(s=>({...s, best:weeks.filter(w=>subs[w.key+'|'+s.name]?.best).length}));
+  const weeks = monthWeeks(month);
+  return STORES.filter(s=>s.type===t && stampCount(s.name,weeks)===weeks.length).map(s=>({...s, best:weeks.filter(w=>subs[w.key+'|'+s.name]?.best).length}));
 }
 function vAward(){
   const m = S.awardMonth;
-  const done = m==='10';
-  return `<div class="seg" role="group" aria-label="월">${[['10','10월'],['11','11월 (진행 중)']].map(([k,l])=>`<button data-month="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div>
-    ${!done ? `<div class="card soft small">11월은 4주차 공지가 끝나야 후보가 확정됩니다. 1~3주차를 모두 올린 매장은 ${STORES.filter(s=>stampCount(s.name,NOV.slice(0,2))===2 && sub(s.name).status!=='none').length}곳입니다.</div>` :
-    ['A','D'].map(t=>{const list=candidates(m,t).sort((a,b)=>b.best-a.best);return `<section><div class="row between" style="margin-bottom:8px"><h3>${TYPE[t]} 후보</h3><span class="small muted num">스탬프 4/4 · ${list.length}곳</span></div>
-      <div class="list">${list.map(s=>`<label class="check"><input type="checkbox" data-pick="${esc(s.name)}" ${S.picks[s.name]?'checked':''}><div style="flex:1;min-width:0"><b class="small">${esc(s.name)}</b><div class="small muted">${esc(s.region)}${s.best?` · 베스트 VM ${s.best}회`:''}</div></div></label>`).join('')}</div></section>`}).join('') +
-    `<section class="card stack" style="gap:12px">
+  const picked = Object.values(S.picks).filter(Boolean).length;
+  return `<div class="seg" role="group" aria-label="월">${[['10','10월'],['11','11월']].map(([k,l])=>`<button data-month="${k}" aria-pressed="${m===k}">${l}</button>`).join('')}</div>
+    ${['A','D'].map(t=>{const list=candidates(m,t).sort((a,b)=>b.best-a.best);return `<section><div class="row between" style="margin-bottom:8px"><h3>${TYPE[t]} 후보</h3><span class="small muted num">스탬프 4/4 · ${list.length}곳</span></div>
+      <div class="list">${list.map(s=>`<label class="check"><input type="checkbox" data-pick="${esc(s.name)}" ${S.picks[s.name]?'checked':''}><div style="flex:1;min-width:0"><b class="small">${esc(s.name)}</b><div class="small muted">${esc(s.region)}${s.best?` · 베스트 VM ${s.best}회`:''}</div></div></label>`).join('')}</div></section>`}).join('')}
+    <section class="card stack" style="gap:12px">
       <label class="f" for="gift">포상 종류<select class="input" id="gift">${['사은품 추가 제공','회사 상품권'].map(g=>`<option ${S.gift===g?'selected':''}>${g}</option>`).join('')}</select></label>
-      <button class="btn" data-act="award" ${Object.values(S.picks).some(Boolean)?'':'disabled'}>선택한 ${Object.values(S.picks).filter(Boolean).length}곳 포상 선정</button>
+      <button class="btn" data-act="award" ${picked?'':'disabled'}>선택한 ${picked}곳 포상 선정</button>
     </section>
-    ${S.awards.length?`<section><h3 style="margin-bottom:8px">선정 기록</h3><div class="list">${S.awards.map(a=>`<div class="li"><div class="nm"><b>${esc(a.store)}</b><span>${a.month}월 · ${esc(a.gift)}</span></div></div>`).join('')}</div></section>`:''}`}`;
+    ${S.awards.length?`<section><h3 style="margin-bottom:8px">선정 기록</h3><div class="list">${S.awards.map(a=>`<div class="li"><div class="nm"><b>${esc(a.store)}</b><span>${a.month}월 · ${esc(a.gift)}</span></div></div>`).join('')}</div></section>`:''}`;
 }
 
-function vSave(){
-  const weeks = NOV.slice(0,3);
-  const key = 'nov';
-  const saved = S.saved[key], deleted = S.deleted.oct;
-  return `<section class="card stack" style="gap:12px">
-      <h3>주차별 전체 저장</h3>
-      <p class="small muted" style="margin:0">매장명 폴더로 나눈 ZIP 파일로 저장합니다. 압축을 풀면 아래 구조 그대로 나옵니다.</p>
-      <pre class="card soft small" style="margin:0;overflow-x:auto;font-family:ui-monospace,Menlo,monospace;line-height:1.6">11월3주차_${TYPE[S.atype].replace('용','')}/
-  ${esc(STORES.find(s=>s.type===S.atype).name)}/
-    01_프로모션POP.jpg
-    02_주간착장.jpg
-  …</pre>
-      <div class="seg" role="group" aria-label="공지 구분">${['A','D'].map(t=>`<button data-atype="${t}" aria-pressed="${S.atype===t}">${TYPE[t]}</button>`).join('')}</div>
-      ${dl ? weeks.map(w=>`<button class="btn line" data-zip="${w.key}">${w.label} 저장 <span class="small muted num">(${STORES.filter(s=>s.type===S.atype && subs[w.key+'|'+s.name].status!=='none').length}곳)</span></button>`).join('')
-        : '<div class="card soft small">이 화면에서는 파일 저장을 쓸 수 없어요. 브라우저에서 열어 주세요.</div>'}
+// ---- 판매 분석 ----
+function loadXLSX(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=ok; sc.onerror=()=>no(new Error('엑셀 읽기 도구를 불러오지 못했어요')); document.head.appendChild(sc); });
+}
+async function readSales(file){
+  await loadXLSX();
+  const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type:'array'});
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
+  const h = rows.findIndex(r=>r.some(c=>String(c).trim()==='스타일'));
+  if(h<0) throw new Error("'스타일' 열을 찾지 못했어요. 기간별 판매분석 엑셀인지 확인해 주세요.");
+  const head = rows[h].map(c=>String(c).trim());
+  const col = n => head.indexOf(n), last = n => head.lastIndexOf(n);
+  const ci = {style:col('스타일'), kind:col('품목'), price:col('정찰가'), inq:col('입고수량'), sold:col('판매수량'), qty:last('수량'), rev:last('매출')};
+  if(ci.qty<0||ci.rev<0) throw new Error("기간별 '수량'·'매출' 열을 찾지 못했어요.");
+  const by = {};
+  for(const r of rows.slice(h+1)){
+    const code = String(r[ci.style]||'').trim(); if(!/^T[MW]/.test(code)) continue;
+    const b = by[code] || (by[code] = {code, kind:String(r[ci.kind]||''), price:+r[ci.price]||0, qty:0, rev:0, inq:0, sold:0});
+    b.qty += +r[ci.qty]||0; b.rev += +r[ci.rev]||0; b.inq += +r[ci.inq]||0; b.sold += +r[ci.sold]||0;
+  }
+  if(!Object.keys(by).length) throw new Error('상품 행을 찾지 못했어요.');
+  return {file:file.name, by};
+}
+function analyze(){
+  const D = S.sales, wk = S.salesWeek; if(!D) return null;
+  const all = Object.values(D.by), feat = new Set(featuredCodes(wk));
+  const T = {qty: all.reduce((a,b)=>a+b.qty,0), rev: all.reduce((a,b)=>a+b.rev,0)};
+  const F = all.filter(b=>feat.has(b.code)), N = all.filter(b=>!feat.has(b.code));
+  const fq = F.reduce((a,b)=>a+b.qty,0), fr = F.reduce((a,b)=>a+b.rev,0);
+  const rank = all.slice().sort((a,b)=>b.rev-a.rev).map(b=>b.code);
+  const groups = MANUALS[wk].A.items.filter(it=>it.codes).map(it=>{const xs=it.codes.map(c=>D.by[c]).filter(Boolean);return {n:it.n, codes:it.codes, qty:xs.reduce((a,b)=>a+b.qty,0), rev:xs.reduce((a,b)=>a+b.rev,0)};});
+  return {T, F:F.sort((a,b)=>b.rev-a.rev), fq, fr, nF:F.length, nN:N.length,
+    avgF: F.length? fr/F.length:0, avgN: N.length? (T.rev-fr)/N.length:0, rank, top10: rank.slice(0,10).filter(c=>feat.has(c)).length,
+    missing:[...feat].filter(c=>!D.by[c]), groups, weak: F.filter(b=>b.qty<=7)};
+}
+function vSales(){
+  const A = analyze();
+  const wkOpts = Object.keys(MANUALS).map(k=>`<option value="${k}" ${S.salesWeek===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
+  const intro = `<section class="card stack" style="gap:12px">
+      <h3>공지 상품 판매 분석</h3>
+      <p class="small muted" style="margin:0">기간별 판매분석 엑셀을 올리면, 매뉴얼에 공지한 품번이 그 기간 매출에서 차지한 비중을 계산합니다. 파일은 이 기기 안에서만 읽고 어디에도 올리지 않습니다.</p>
+      <label class="f" for="salesWeek">비교할 매뉴얼<select class="input" id="salesWeek">${wkOpts}</select></label>
+      <label class="f" for="salesPeriod">판매 기간<input class="input" id="salesPeriod" value="${esc(S.salesPeriod)}"></label>
+      <button class="btn ${A?'line':''}" data-act="picksales">${A?'다른 엑셀 파일 올리기':'판매 데이터 엑셀 올리기 (.xls / .xlsx)'}</button>
+      ${S.salesErr?`<p class="small" style="margin:0;color:var(--red)">${esc(S.salesErr)}</p>`:''}
+      ${A?`<span class="small muted">${esc(S.sales.file)} · 상품 ${A.nF+A.nN}개 스타일</span>`:''}
+    </section>`;
+  if(!A) return intro;
+  const pct = (a,b) => b ? (a/b*100).toFixed(1) : '0.0';
+  const max = Math.max(...A.F.map(b=>b.rev), 1);
+  return intro + `
+    <section class="card stack" style="gap:14px">
+      <div><span class="eyebrow">${esc(S.salesPeriod)} · ${W(S.salesWeek).label} 공지 상품 ${A.nF}개 스타일</span>
+      <div style="font-size:28px;font-weight:700;line-height:1.25" class="num">매출 비중 ${pct(A.fr,A.T.rev)}%</div>
+      <p class="small muted" style="margin:2px 0 0">전체 ${manwon(A.T.rev)} 중 ${manwon(A.fr)}</p></div>
+      <div class="kpis">
+        <div class="kpi"><b class="num">${pct(A.fq,A.T.qty)}%</b><span>수량 비중</span><em class="num">${A.fq.toLocaleString()} / ${A.T.qty.toLocaleString()}장</em></div>
+        <div class="kpi"><b class="num">${(A.avgF/(A.avgN||1)).toFixed(2)}배</b><span>스타일당 매출</span><em>공지 ${manwon(A.avgF)} · 그 외 ${manwon(A.avgN)}</em></div>
+        <div class="kpi"><b class="num">${A.top10}개</b><span>매출 TOP 10 안</span><em>전체 ${A.nF+A.nN}개 스타일 중</em></div>
+        <div class="kpi"><b class="num">${pct(A.nF,A.nF+A.nN)}%</b><span>스타일 수 비중</span><em>${A.nF} / ${A.nF+A.nN}개</em></div>
+      </div>
     </section>
-    <section class="card stack" style="gap:12px">
-      <div class="row between"><h3>월간 정리</h3><span class="pill ${deleted?'s-ok':S.saved.oct?'s-wait':'s-none'}">${deleted?'정리 완료':S.saved.oct?'저장 완료':'저장 전'}</span></div>
-      <p class="small muted" style="margin:0">10월 사진 (4주) · 저장한 뒤에만 삭제할 수 있어요. 삭제해도 제출 기록과 스탬프는 남습니다.</p>
-      ${deleted ? '<p class="small" style="margin:0">10월 사진을 삭제했습니다.</p>' : `
-      ${dl ? `<button class="btn line" data-act="saveoct">10월 사진 전체 저장</button>` : ''}
-      ${S.confirmDel ? `<div class="inline-confirm"><b class="small">10월 사진을 삭제할까요? 되돌릴 수 없어요.</b><div class="row"><button class="btn sm ghost" data-act="cancelDel" style="flex:1">취소</button><button class="btn sm" style="flex:1;background:var(--red);color:#fff" data-act="doDel">삭제</button></div></div>`
-        : `<button class="btn ghost" data-act="askDel" ${S.saved.oct?'':'disabled'}>10월 사진 삭제</button>`}`}
+    <section class="card stack" style="gap:10px">
+      <div class="row between"><h3>공지 상품별 매출</h3><span class="small muted">전체 순위</span></div>
+      <div class="bars">${A.F.map(b=>{const p=prod(b.code);return `<div class="bar"><div class="bl"><b class="num">${esc(b.code)}</b><span>${esc(p.kind||b.kind)}</span></div>
+        <div class="bw"><div class="bt"><i style="width:${Math.max(0,b.rev)/max*100}%"></i></div><span class="num">${manwon(b.rev)} · ${b.qty}장 · 전체 ${A.rank.indexOf(b.code)+1}위</span></div></div>`}).join('')}</div>
+    </section>
+    <section class="card stack" style="gap:8px">
+      <h3>착장별</h3>
+      <div class="list">${A.groups.map(g=>`<div class="li"><div class="nm"><b>${esc(g.n)}</b><span class="num">${g.qty}장 · ${manwon(g.rev)}</span></div><span class="num" style="font-weight:700">${pct(g.rev,A.T.rev)}%</span></div>`).join('')}</div>
+      <p class="small muted" style="margin:0">여러 착장에 같이 쓰인 품번은 각 착장에 모두 더해져서, 착장별 합계는 공지 상품 전체보다 클 수 있어요.</p>
+    </section>
+    ${A.weak.length||A.missing.length?`<section class="card stack" style="gap:8px"><h3>확인이 필요한 품번</h3>
+      ${A.weak.map(b=>`<div class="row between small"><span><b class="num">${esc(b.code)}</b> ${esc(prod(b.code).kind||b.kind)}</span><span class="num" style="color:var(--amber);font-weight:700">${b.qty}장${b.qty<0?' (반품 초과)':''}</span></div>`).join('')}
+      ${A.missing.map(c=>`<div class="row between small"><span><b class="num">${esc(c)}</b> ${esc(prod(c).kind)}</span><span class="muted">판매 데이터에 없음</span></div>`).join('')}
+    </section>`:''}
+    <section class="card soft small stack" style="gap:6px">
+      <b>숫자를 읽을 때 주의할 점</b>
+      <span>· 공지 상품은 원래 잘 팔릴 신상품·겨울 아이템 위주로 고르기 때문에, 위 배수가 모두 매뉴얼 효과라고 볼 수는 없어요.</span>
+      <span>· 매뉴얼 효과를 따로 보려면 공지 전 같은 길이 기간(예: 11/9~11/12) 판매와 비교하거나, 매장별 판매를 받아 사진 승인 매장과 미제출 매장을 비교해야 해요.</span>
     </section>`;
 }
 
-// ---- photo helpers ----
+// ---- 사진 저장 ----
+function inRange(d, from, to){ const t=d.getTime(); return t>=Date.parse(from+'T00:00:00+09:00') && t<=Date.parse(to+'T23:59:59+09:00'); }
+function periodSubs(){
+  const out=[];
+  for(const w of WEEKS) for(const s of STORES){
+    if(S.dlType!=='all' && s.type!==S.dlType) continue;
+    const x = subs[w.key+'|'+s.name];
+    if(x && x.status!=='none' && x.at && inRange(x.at, S.dlFrom, S.dlTo) && !(S.deletedOct && w.key.startsWith('10-'))) out.push({w, s, x});
+  }
+  return out;
+}
+function vSave(){
+  const list = periodSubs();
+  const stores = new Set(list.map(r=>r.s.name)).size;
+  const photos = list.reduce((a,r)=>a+itemsOf(r.w.key,r.s.type).filter((it,i)=>r.x.photoBlobs?.[i] || r.x.sample).length,0);
+  return `<section class="card stack" style="gap:12px">
+      <h3>기간 정해서 사진 저장</h3>
+      <p class="small muted" style="margin:0">정한 기간에 매장에서 올린 사진을 매장명 폴더로 묶어 ZIP 파일 하나로 내려받습니다.</p>
+      <div class="row"><label class="f" for="dlFrom" style="flex:1">시작일<input class="input" type="date" id="dlFrom" value="${S.dlFrom}"></label><label class="f" for="dlTo" style="flex:1">종료일<input class="input" type="date" id="dlTo" value="${S.dlTo}"></label></div>
+      <div class="seg" role="group" aria-label="공지 구분">${[['all','전체'],['A','대리점용'],['D','백화점용']].map(([k,l])=>`<button data-dlt="${k}" aria-pressed="${S.dlType===k}">${l}</button>`).join('')}</div>
+      <pre class="card soft small" style="margin:0;overflow-x:auto;font-family:ui-monospace,Menlo,monospace;line-height:1.6">매장사진_${S.dlFrom.slice(5).replace('-','')}-${S.dlTo.slice(5).replace('-','')}/
+  롯데잠실/
+    11월3주차_01_프로모션POP.jpg
+    11월3주차_02_착장1.jpg
+  …</pre>
+      <button class="btn" data-act="zipperiod" ${list.length?'':'disabled'}>${list.length?`${stores}개 매장 · 사진 ${photos}장 저장`:'이 기간에 올라온 사진이 없어요'}</button>
+    </section>
+    <section class="card stack" style="gap:12px">
+      <div class="row between"><h3>월간 정리</h3><span class="pill ${S.deletedOct?'s-ok':S.savedOct?'s-wait':'s-none'}">${S.deletedOct?'정리 완료':S.savedOct?'저장 완료':'저장 전'}</span></div>
+      <p class="small muted" style="margin:0">10월 사진 (4주) · 저장한 뒤에만 삭제할 수 있어요. 삭제해도 제출 기록과 스탬프는 남습니다.</p>
+      ${S.deletedOct ? '<p class="small" style="margin:0">10월 사진을 삭제했습니다.</p>' : `
+      <button class="btn line" data-act="saveoct">10월 사진 전체 저장</button>
+      ${S.confirmDel ? `<div class="inline-confirm"><b class="small">10월 사진을 삭제할까요? 되돌릴 수 없어요.</b><div class="row"><button class="btn sm ghost" data-act="cancelDel" style="flex:1">취소</button><button class="btn sm" style="flex:1;background:var(--red);color:#fff" data-act="doDel">삭제</button></div></div>`
+        : `<button class="btn ghost" data-act="askDel" ${S.savedOct?'':'disabled'}>10월 사진 삭제</button>`}`}
+    </section>`;
+}
+
+// ---- 사진·ZIP ----
 function compress(file){
   return new Promise((res,rej)=>{
     const img = new Image(), u = URL.createObjectURL(file);
@@ -550,70 +852,99 @@ function placeholder(item){
   return phCache[item] = new Promise(r=>c.toBlob(r,'image/jpeg',0.7));
 }
 const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
-async function zipFor(weeks, types, onlyStore){
-  if(!Array.isArray(types)) types=[types];
-  const zip = new JSZip();
-  for(const t of types){
-  for(const w of weeks){
-    const root = zip.folder(safe(w.label.replace(' ','')+'_'+TYPE[t].replace('용','')));
-    for(const s of STORES.filter(x=>x.type===t && (!onlyStore || x.name===onlyStore))){
-      const x = subs[w.key+'|'+s.name]; if(!x || x.status==='none') continue;
-      const f = root.folder(safe(s.name));
-      for(const [i,it] of ITEMS[t].entries()){
-        let blob = null;
-        if(x.photoBlobs && x.photoBlobs[i]) blob = x.photoBlobs[i];
-        else if(x.sample) blob = await placeholder(it.n);
-        if(blob) f.file(String(i+1).padStart(2,'0')+'_'+it.k+'.jpg', blob);
-      }
+async function zipRows(rootName, rows){
+  const zip = new JSZip(), root = zip.folder(safe(rootName));
+  for(const {w,s,x} of rows){
+    const f = root.folder(safe(s.name));
+    for(const [i,it] of itemsOf(w.key, s.type).entries()){
+      let blob = x.photoBlobs && x.photoBlobs[i] ? x.photoBlobs[i] : (x.sample ? await placeholder(it.n) : null);
+      if(blob) f.file(`${w.label.replace(' ','')}_${String(i+1).padStart(2,'0')}_${it.k}.jpg`, blob);
     }
-  }
   }
   return zip.generateAsync({type:'blob'});
 }
-async function save(filename, makeBlob){
-  if(!dl){ toast('이 화면에서는 파일 저장을 쓸 수 없어요'); return false; }
+async function save(filename, make){
   toast('ZIP 파일을 만드는 중…');
-  try{ const data = await makeBlob(); await dl.save({filename, data}); toast('저장했습니다'); return true; }
-  catch(e){ toast(e && e.code==='declined' ? '저장을 취소했습니다' : '저장하지 못했어요. 다시 시도해 주세요.'); return false; }
+  try{ await dl.save({filename, data: await make()}); toast('저장했습니다'); return true; }
+  catch(e){ toast('저장하지 못했어요. 다시 시도해 주세요.'); return false; }
 }
 
-// ---- events ----
+// ---- 이벤트 ----
+async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-slide],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-vd],[data-ntype],[data-month],[data-zip]');
+  const el = e.target.closest('[data-slide],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
-  if(el.matches('.sheet-bg') && e.target.closest('[data-stop]')) return;
+  if((el.matches('.sheet-bg')) && e.target.closest('[data-stop]')) return;
   const d = el.dataset;
-  if(d.slide){ S.viewer = {t:typeOf(S.store), i:+d.slide}; return render(); }
-  if(d.vnav){ S.viewer.i = Math.max(1, Math.min(10, S.viewer.i + +d.vnav)); return render(); }
-  if(d.act==='vclose'){ S.viewer=null; return render(); }
+  if(d.slide){ S.viewer = {week:CUR, t:typeOf(S.store), i:+d.slide}; return render(); }
+  if(d.slideAdmin){ const st=STORES.find(x=>x.name===S.cmp.store); S.viewer = {week:CUR, t:st.type, i:+d.slideAdmin}; return render(); }
+  if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
   if(d.login){ S.loginMode = d.login; return render(); }
   if(d.acct){ S.loginStore = document.getElementById('loginStore')?.value || S.loginStore; S.account = d.acct; return render(); }
   if(d.tab){ if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
   if(d.open){ S.detail=d.open; return render(); }
-  if(d.month){ S.awardMonth=d.month; return render(); }
+  if(d.cmp!==undefined){ const s=sub(S.detail); s.reason=document.getElementById('reason')?.value ?? s.reason; S.cmp={store:S.detail, i:+d.cmp}; S.aiErr=''; return render(); }
+  if(d.ck){ const [k,v]=d.ck.split('|'); const s=sub(S.cmp.store); const c=s.check[S.cmp.i]||(s.check[S.cmp.i]={}); c[k]=c[k]===v?undefined:v; return render(); }
+  if(d.month){ S.awardMonth=d.month; S.picks={}; return render(); }
   if(d.ntype){ S.nform.type=d.ntype; S.nform.items=null; return render(); }
+  if(d.dlt){ S.dlType=d.dlt; return render(); }
+  if(d.fbt){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; S.fbTarget=d.fbt; return render(); }
   if(d.shoot!==undefined){ S.camFor=+d.shoot; S.memo=document.getElementById('memo')?.value||''; document.getElementById('cam').click(); return; }
-  if(d.vd){ const [i,v]=d.vd.split('|'); const s=sub(S.detail); s.reason=document.getElementById('reason')?.value||s.reason; s.verdict[i]=s.verdict[i]===v?undefined:v; return render(); }
-  if(d.zip){ const w=NOV.find(x=>x.key===d.zip); return save(`${w.label.replace(' ','')}_${TYPE[S.atype].replace('용','')}.zip`, ()=>zipFor([w],S.atype)); }
   const a = d.act;
+  if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
     if((S.loginMode||'store')==='store'){ S.role='store'; S.store=document.getElementById('loginStore').value; S.tab='home';
-      const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:{},verdict:{}}; } S.draft={}; }
+      const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:{},verdict:{},check:{}}; } S.draft={}; }
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
   }
-  if(a==='logout'){ S.slideIdx=0; S.viewer=null; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
+  if(a==='logout'){ S.slideIdx=0; S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
-    const its=itemsFor(S.store); const now=new Date(); const dn=['일','월','화','수','목','금','토'][now.getDay()];
-    subs[CUR+'|'+S.store]={status:'wait', time:`${dn} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`, by:S.account==='매니저'?'매니저':'직원', memo:document.getElementById('memo')?.value||'',
-      photos:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.url])), photoBlobs:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.blob])), verdict:{}, reason:'', best:false};
+    const now=new Date();
+    subs[CUR+'|'+S.store]={status:'wait', at:now, by:S.account, memo:document.getElementById('memo')?.value||'',
+      photos:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.url])), photoBlobs:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.blob])), verdict:{}, check:{}, reason:'', best:false};
     S.draft={}; toast('제출했습니다. 검수 후 스탬프가 지급됩니다'); return;
   }
-  if(a==='remind'){ const c=countsFor(S.atype); toast(`미제출 ${c.none}곳(계정 ${c.none*2}개)에 보낼 알림을 준비했어요 · 시범 버전이라 실제 발송은 없어요`); return; }
-  if(a==='remindone'){ toast('리마인드를 준비했어요 · 시범 버전이라 실제 발송은 없어요'); return; }
+  if(a==='cmpclose'){ S.cmp=null; return render(); }
+  if(a==='cmpsave'){
+    const {store,i}=S.cmp, s=sub(store), st=STORES.find(x=>x.name===store), it=itemsOf(CUR,st.type)[i], c=s.check[i]||{};
+    const keys = it.codes || ['연출'];
+    const diffs = keys.filter(k=>c[k]==='diff');
+    if(!keys.some(k=>c[k])){ toast('맞음 / 다름을 하나 이상 골라 주세요'); return; }
+    s.verdict[i] = diffs.length ? 'fix' : 'ok';
+    if(diffs.length){
+      const line = `${it.n}: ` + diffs.map(k=>it.codes ? `${k}${prod(k).kind?'('+prod(k).kind+')':''}${c['note:'+k]?' '+c['note:'+k]:''}` : (c['note:'+k]||'가이드와 다름')).join(', ') + (it.codes?' 가이드와 다름':'');
+      const rest = (s.reason||'').split('\n').filter(l=>l && !l.startsWith(it.n+':'));
+      s.reason = [...rest, line].join('\n');
+    }
+    S.cmp=null; toast(diffs.length?`다른 부분 ${diffs.length}개를 보완 사유에 넣었어요`:'가이드와 같음으로 저장했어요'); return;
+  }
+  if(a==='ai'){ return aiCompare(); }
+  if(a==='aikeysave'){ const v=document.getElementById('aikey').value.trim(); if(!v.startsWith('sk-')){ toast('sk- 로 시작하는 키를 넣어 주세요'); return; } S.aiKey=v; lsSet('rounding.aikey',v); return render(); }
+  if(a==='aikeyclear'){ S.aiKey=''; lsSet('rounding.aikey',''); return render(); }
+  if(a==='openfb'){ S.fb=true; S.detail=null; return render(); }
+  if(a==='fbclose'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; S.fb=false; return render(); }
+  if(a==='savecontacts'){
+    const map={}; let bad=0; const names=new Set(STORES.map(s=>s.name));
+    for(const line of document.getElementById('contacts').value.split('\n')){ const [n,...v]=line.split(','); const name=(n||'').trim(), c=v.join(',').trim(); if(!name) continue; if(names.has(name)&&c) map[name]=c; else bad++; }
+    S.contacts=map; lsSet('rounding.contacts',map); S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg;
+    toast(`연락처 ${Object.keys(map).length}곳 저장${bad?` · 매장명을 못 찾은 줄 ${bad}개`:''}`); return;
+  }
+  if(a==='sendone'||a==='mailall'){
+    S.fbMsg = document.getElementById('fbmsg')?.value ?? S.fbMsg;
+    const subj = encodeURIComponent('[테일러메이드 VM] '+W(CUR).label+' 사진 업로드 요청');
+    if(a==='mailall'){ const targets=STORES.filter(s=>{const x=sub(s.name).status;return S.fbTarget==='both'?(x==='none'||x==='fix'):x===S.fbTarget;});
+      const mails=targets.map(s=>S.contacts[s.name]).filter(c=>c&&c.includes('@'));
+      location.href = `mailto:?bcc=${encodeURIComponent(mails.join(','))}&subject=${subj}&body=${encodeURIComponent(fbText('').replace(' 매장님','매장 담당자님'))}`; return; }
+    const c = S.contacts[d.name];
+    location.href = c.includes('@') ? `mailto:${encodeURIComponent(c)}?subject=${subj}&body=${encodeURIComponent(fbText(d.name))}` : `sms:${c.replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(fbText(d.name))}`;
+    return;
+  }
+  if(a==='copyphones'){ const targets=STORES.filter(s=>{const x=sub(s.name).status;return S.fbTarget==='both'?(x==='none'||x==='fix'):x===S.fbTarget;}); return copy(targets.map(s=>S.contacts[s.name]).filter(c=>c&&!c.includes('@')).join(', '), '휴대폰 번호를 복사했어요'); }
+  if(a==='copymsg'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; return copy(fbText('{매장}').replace('{매장} 매장님','매장님'), '메시지를 복사했어요'); }
   if(a==='approve'||a==='fix'){
     const s=sub(S.detail); s.reason=document.getElementById('reason')?.value||''; s.best=document.getElementById('best')?.checked||false;
     if(a==='fix' && !s.reason.trim()){ toast('보완 사유를 한 줄 적어 주세요'); return; }
@@ -621,17 +952,20 @@ document.addEventListener('click', async e=>{
     if(a==='approve' && n===S.store) S.popStamp=true;
     toast(a==='approve'?`${n} 승인 · 스탬프 지급`:`${n}에 보완 요청을 보냈어요`); return;
   }
-  if(a==='saveone'){ const n=S.detail; return save(`11월3주차_${safe(n)}.zip`, ()=>zipFor([NOV[2]],typeOf(n),n)); }
+  if(a==='saveone'){ const n=S.detail, st=STORES.find(x=>x.name===n); return save(`${W(CUR).label.replace(' ','')}_${safe(n)}.zip`, ()=>zipRows(W(CUR).label.replace(' ',''), [{w:W(CUR), s:st, x:sub(n)}])); }
+  if(a==='zipperiod'){ const name=`매장사진_${S.dlFrom.slice(5).replace('-','')}-${S.dlTo.slice(5).replace('-','')}`; return save(name+'.zip', ()=>zipRows(name, periodSubs())); }
   if(a==='pickfile'){ document.getElementById('noticeFile').click(); return; }
-  if(a==='copyD'){ const f=S.nform; f.type='D'; f.items=ITEMS.D.map(x=>({...x})); toast('백화점용 초안을 만들었어요 · POP·행거 항목이 백화점 기준으로 바뀌었어요'); return; }
+  if(a==='picksales'){ document.getElementById('salesFile').click(); return; }
+  if(a==='copyD'){ const f=S.nform; f.type='D'; f.items=itemsOf(CUR,'D').map(x=>({...x})); toast('백화점용 초안을 만들었어요 · 장표 순서가 백화점 기준으로 바뀌었어요'); return; }
   if(a==='publish'){ const f=S.nform; f.week=document.getElementById('nWeek').value; f.due=document.getElementById('nDue').value;
-    S.notices.push({id:'n'+Date.now(), week:f.week, type:f.type, posted:'방금', due:f.due, slides:f.files.length||10});
+    S.notices.push({week:f.week, type:f.type, posted:'방금', due:f.due, slides:f.files.length||'-'});
     toast(`${f.week} ${TYPE[f.type]} 공지를 발행했어요 (${STORES.filter(s=>s.type===f.type).length}곳)`); return; }
   if(a==='award'){ const m=S.awardMonth; S.gift=document.getElementById('gift').value; Object.entries(S.picks).filter(([,v])=>v).forEach(([store])=>S.awards.push({store,month:m,gift:S.gift})); const n=Object.values(S.picks).filter(Boolean).length; S.picks={}; toast(`${n}곳을 ${m}월 우수 매장으로 선정했어요`); return; }
-  if(a==='saveoct'){ const ok = await save('10월_사진_전체.zip', ()=>zipFor(OCT,['A','D'])); if(ok){ S.saved.oct=true; render(); } return; }
+  if(a==='saveoct'){ const rows=[]; for(const w of monthWeeks('10')) for(const s of STORES){ const x=subs[w.key+'|'+s.name]; if(x&&x.status!=='none') rows.push({w,s,x}); }
+    const ok = await save('10월_매장사진.zip', ()=>zipRows('10월_매장사진', rows)); if(ok){ S.savedOct=true; render(); } return; }
   if(a==='askDel'){ S.confirmDel=true; return render(); }
   if(a==='cancelDel'){ S.confirmDel=false; return render(); }
-  if(a==='doDel'){ S.confirmDel=false; S.deleted.oct=true; toast('10월 사진을 삭제했어요'); return; }
+  if(a==='doDel'){ S.confirmDel=false; S.deletedOct=true; toast('10월 사진을 삭제했어요'); return; }
 });
 document.addEventListener('change', async e=>{
   const t = e.target;
@@ -640,6 +974,10 @@ document.addEventListener('change', async e=>{
     t.value=''; S.camFor=null; render();
   }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
+  if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ S.sales = await readSales(t.files[0]); }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); }
+  if(t.id==='salesWeek'){ S.salesWeek=t.value; render(); }
+  if(t.id==='salesPeriod'){ S.salesPeriod=t.value; render(); }
+  if(t.id==='dlFrom'||t.id==='dlTo'){ S[t.id]=t.value; if(S.dlFrom>S.dlTo){ if(t.id==='dlFrom') S.dlTo=S.dlFrom; else S.dlFrom=S.dlTo; } render(); }
   if(t.dataset.pick){ S.picks[t.dataset.pick]=t.checked; render(); }
   if(t.dataset.nreq!==undefined){ S.nform.items[+t.dataset.nreq].req=t.checked; render(); }
   if(t.id==='loginStore'){ S.loginStore=t.value; }
@@ -647,14 +985,16 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('keydown', e=>{
   if(!S.viewer) return;
+  const n = manualOf(S.viewer.week,S.viewer.t).titles.length;
   if(e.key==='Escape'){ S.viewer=null; render(); }
-  if(e.key==='ArrowRight' && S.viewer.i<10){ S.viewer.i++; render(); }
+  if(e.key==='ArrowRight' && S.viewer.i<n){ S.viewer.i++; render(); }
   if(e.key==='ArrowLeft' && S.viewer.i>1){ S.viewer.i--; render(); }
 });
 document.addEventListener('input', e=>{
   if(e.target.id==='q'){ S.q=e.target.value.trim(); const pos=e.target.selectionStart; render(); const q=document.getElementById('q'); q.focus(); try{q.setSelectionRange(pos,pos)}catch(_){} }
 });
 render();
+
 </script>
 <script>
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
