@@ -217,6 +217,14 @@ a.btn{text-decoration:none}
 .bt{position:relative;height:10px;background:var(--surface);border-radius:5px;overflow:hidden}
 .bt i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:5px}
 details summary{list-style:revert}
+.up{color:var(--green)} .down{color:var(--red)}
+.dbars{display:flex;flex-direction:column;gap:9px}
+.dbar{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+.dt{position:relative;height:10px;background:var(--surface);border-radius:5px}
+.dt::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--gray)}
+.dt i{position:absolute;top:0;bottom:0;border-radius:5px}
+.dt i.up{background:var(--green)} .dt i.down{background:var(--red)}
+.dbar .bw span b{font-weight:700}
 @media (min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -259,8 +267,39 @@ const OUTFIT_12_1 = {
   3:['TMSH64221','TMDJ64201','TMPT64183','TWSR68130','TWSC68129','TWCU67293'],
   dp:['TWCP68191','TWDJ68105','TWSY67221']
 };
+const OUTFIT_11_2 = {
+  main:['TMPD64282','TMSC64124','TWCU68192','TWDJ68102','TMPT63791','TWCU67293','TWSC68129','TMTP63341','TWTH67751','TMDJ63714','TWSH67722','TMSR63221'],
+  dp:['TWCU67491','TWDJ68201','TWSR68124']
+};
+const TITLES_11_4 = ['표지','블랙프라이데이 POP','주간 착장 1','주간 착장 1 (여자 그레이 아우터)','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블','여성 벽장','남성 벽장','행거'];
+const items_11_4 = popDesc => [
+  {k:'프로모션POP',n:'블랙프라이데이 POP',d:popDesc,slide:2,req:true},
+  {k:'착장1',n:'주간 착장 1',d:'핑크 아우터가 부족하면 그레이 착장(장표 4)',slide:3,req:true,codes:['TWTP67752','TWDJ68101','TWCP68191','TMSR63721','TMDJ64101','TMPT63791'],alt:{TWTP67752:'TWSY67221',TWCP68191:'TWPD68281',TMSR63721:'TMSR63221'}},
+  {k:'착장2',n:'주간 착장 2',d:'후드 모자 탈부착, 넥워머 연출',slide:5,req:true,codes:['TMSR63221','TMSC64125','TMPT64183','TWTH68129','TWSC68129','TWCU67293']},
+  {k:'착장3',n:'주간 착장 3',d:'레그워머 등 ACC 함께',slide:6,req:true,codes:['TMSY64121','TMSC64125','TMPD64282','TWSH68121','TWSC68125','TWPW67281']},
+  {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC + 트래블 페스타 POP',slide:8,req:true,codes:['TWPW67281','TWSC68123','TWSH67722']},
+  {k:'여성벽장',n:'여성 벽장',d:'시그니처·TMP 라인 구분 진열',slide:9,req:true},
+  {k:'남성벽장',n:'남성 벽장',d:'시그니처·TMP 라인 구분 진열',slide:10,req:true},
+  {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:11,req:false}];
 const wall = (s, who) => ({k:who+'벽장', n:who+' 벽장', d:'시그니처·TMP 라인 구분 진열', slide:s, req:true});
 const MANUALS = {
+  '11-2': {
+    A:{src:i=>`slides/2611-2/A${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','골프 트래블 페스타 POP','해외 투어 컬렉션 자석 POP','주간 착장 (메인·서브)','마네킹 코디 참고 사진','DP 테이블','여성 벽장','남성 벽장','행거'],
+       items:[{k:'트래블POP',n:'트래블 페스타 POP',d:'11/6(금) 행낭 · 스탠드 POP 연출, 10월 토트백 POP 폐기',slide:2,req:true},
+              {k:'해외투어POP',n:'해외 투어 컬렉션 POP',d:'중앙행거 구성 후 자석 POP에 비주얼 부착',slide:3,req:true},
+              {k:'주간착장',n:'주간 착장',d:'메인·서브 마네킹, ACC까지 착용',slide:4,req:true,codes:OUTFIT_11_2.main},
+              {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC + 트래블 페스타 POP',slide:6,req:true,codes:OUTFIT_11_2.dp},
+              wall(7,'여성'), wall(8,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:9,req:false}]},
+    D:{src:i=>`slides/2611-2/D${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','골프 트래블 페스타 POP','주간 착장 (메인·서브)','마네킹 코디 참고 사진','DP 테이블','여성 벽장','남성 벽장','행거'],
+       items:[{k:'트래블POP',n:'트래블 페스타 POP',d:'11/6(금) 행낭 · 스탠드 POP 연출, 10월 토트백 POP 폐기',slide:2,req:true},
+              {k:'주간착장',n:'주간 착장',d:'메인·서브 마네킹, ACC까지 착용',slide:3,req:true,codes:OUTFIT_11_2.main},
+              {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC + 트래블 페스타 POP',slide:5,req:true,codes:OUTFIT_11_2.dp},
+              wall(6,'여성'), wall(7,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:8,req:false}]}
+  },
   '11-3': {
     A:{src:i=>`slides/A${String(i).padStart(2,'0')}.jpg`,
        titles:['표지','블랙프라이데이 POP 입고','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','행거'],
@@ -280,6 +319,10 @@ const MANUALS = {
               {k:'DP테이블',n:'DP 테이블',d:'신상품 ACC 연출, 테이블 행거에 FW 신상품',slide:7,req:true,codes:OUTFIT_11_3.dp},
               wall(8,'여성'), wall(9,'남성'),
               {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:10,req:false}]}
+  },
+  '11-4': {
+    A:{src:i=>`slides/2611-4/A${String(i).padStart(2,'0')}.jpg`, titles:TITLES_11_4, items:items_11_4('블랙프라이데이 POP를 스탠드 POP에 연출')},
+    D:{src:i=>`slides/2611-4/D${String(i).padStart(2,'0')}.jpg`, titles:TITLES_11_4, items:items_11_4('블랙프라이데이 POP를 DP 테이블 스탠드 아크릴에 꽂기')}
   },
   '12-1': {
     A:{src:i=>`slides/2612-1/A${String(i).padStart(2,'0')}.jpg`,
@@ -303,7 +346,7 @@ const MANUALS = {
 };
 const manualOf = (week,t) => (MANUALS[week]||MANUALS['11-3'])[t];
 const itemsOf = (week,t) => manualOf(week,t).items;
-const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>MANUALS[week][t].items.flatMap(it=>it.codes||[])))];
+const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>MANUALS[week][t].items.flatMap(it=>[...(it.codes||[]), ...Object.values(it.alt||{})])))];
 
 // ---- 상품 정보 (26 FALL·WINTER 상품설명서) ----
 let CAT = {kind:{}, items:{}};
@@ -343,14 +386,16 @@ const S = {
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
   draft:{}, camFor:null, popStamp:false, slideIdx:0, viewer:null,
   notices:[
+    {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
+    {week:'11-4', type:'A', posted:'11/23(월)'},{week:'11-4', type:'D', posted:'11/23(월)'},
     {week:'12-1', type:'A', posted:'11/30(월)'},{week:'12-1', type:'D', posted:'11/30(월)'}
   ],
   nform:{week:'12월 2주차', type:'A', due:'12/11(금) 23:59', files:[], items:null},
   awardMonth:'11', picks:{}, gift:'사은품 추가 제공', awards:[],
   savedOct:false, confirmDel:false, deletedOct:false,
   dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
-  sales:null, salesWeek:'11-3', salesPeriod:'11/16~11/19', salesErr:'',
+  salesMode:'cmp', salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
   contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none',
   aiKey: lsGet('rounding.aikey',''), aiBusy:false, aiErr:'', toast:null
 };
@@ -721,59 +766,128 @@ function loadXLSX(){
 async function readSales(file){
   await loadXLSX();
   const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type:'array'});
-  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
+  const sheet = wb.SheetNames[0];
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], {header:1, defval:''});
   const h = rows.findIndex(r=>r.some(c=>String(c).trim()==='스타일'));
-  if(h<0) throw new Error("'스타일' 열을 찾지 못했어요. 기간별 판매분석 엑셀인지 확인해 주세요.");
+  if(h<0) throw new Error("'스타일' 열을 찾지 못했어요. 제품별·기간별 판매분석 엑셀인지 확인해 주세요.");
   const head = rows[h].map(c=>String(c).trim());
   const col = n => head.indexOf(n), last = n => head.lastIndexOf(n);
-  const ci = {style:col('스타일'), kind:col('품목'), price:col('정찰가'), inq:col('입고수량'), sold:col('판매수량'), qty:last('수량'), rev:last('매출')};
+  const ci = {style:col('스타일'), kind:col('품목'), qty:last('수량'), rev:last('매출')};
   if(ci.qty<0||ci.rev<0) throw new Error("기간별 '수량'·'매출' 열을 찾지 못했어요.");
   const by = {};
   for(const r of rows.slice(h+1)){
     const code = String(r[ci.style]||'').trim(); if(!/^T[MW]/.test(code)) continue;
-    const b = by[code] || (by[code] = {code, kind:String(r[ci.kind]||''), price:+r[ci.price]||0, qty:0, rev:0, inq:0, sold:0});
-    b.qty += +r[ci.qty]||0; b.rev += +r[ci.rev]||0; b.inq += +r[ci.inq]||0; b.sold += +r[ci.sold]||0;
+    const b = by[code] || (by[code] = {code, kind:String(r[ci.kind]||''), qty:0, rev:0});
+    b.qty += +r[ci.qty]||0; b.rev += +r[ci.rev]||0;
   }
   if(!Object.keys(by).length) throw new Error('상품 행을 찾지 못했어요.');
-  return {file:file.name, by};
+  const label = sheet.replace(/(제품별|기간별)\s*판매분석\s*\d*/,'').trim() || file.name.replace(/\.xlsx?$/,'');
+  return {file:file.name, label, by};
 }
+const sumBy = (by, codes, f) => codes.reduce((a,c)=>a+(by[c]?by[c][f]:0),0);
+const pctTxt = (a,b) => b ? (a/b*100).toFixed(1) : '0.0';
+const chg = (a,b) => a ? ((b/a-1)*100) : null;
+const chgTxt = v => v==null ? '신규' : (v>0?'+':'')+v.toFixed(1)+'%';
 function analyze(){
-  const D = S.sales, wk = S.salesWeek; if(!D) return null;
+  const D = S.salesCur, wk = S.salesWeek; if(!D) return null;
   const all = Object.values(D.by), feat = new Set(featuredCodes(wk));
   const T = {qty: all.reduce((a,b)=>a+b.qty,0), rev: all.reduce((a,b)=>a+b.rev,0)};
   const F = all.filter(b=>feat.has(b.code)), N = all.filter(b=>!feat.has(b.code));
   const fq = F.reduce((a,b)=>a+b.qty,0), fr = F.reduce((a,b)=>a+b.rev,0);
   const rank = all.slice().sort((a,b)=>b.rev-a.rev).map(b=>b.code);
-  const groups = MANUALS[wk].A.items.filter(it=>it.codes).map(it=>{const xs=it.codes.map(c=>D.by[c]).filter(Boolean);return {n:it.n, codes:it.codes, qty:xs.reduce((a,b)=>a+b.qty,0), rev:xs.reduce((a,b)=>a+b.rev,0)};});
+  const groups = MANUALS[wk].A.items.filter(it=>it.codes).map(it=>({n:it.n, qty:sumBy(D.by,it.codes,'qty'), rev:sumBy(D.by,it.codes,'rev')}));
   return {T, F:F.sort((a,b)=>b.rev-a.rev), fq, fr, nF:F.length, nN:N.length,
     avgF: F.length? fr/F.length:0, avgN: N.length? (T.rev-fr)/N.length:0, rank, top10: rank.slice(0,10).filter(c=>feat.has(c)).length,
     missing:[...feat].filter(c=>!D.by[c]), groups, weak: F.filter(b=>b.qty<=7)};
 }
+function compareWeeks(){
+  const B = S.salesBase, C = S.salesCur; if(!B||!C) return null;
+  const all = [...new Set([...Object.keys(B.by), ...Object.keys(C.by)])];
+  const FC = new Set(featuredCodes(S.salesWeek)), FB = new Set(featuredCodes(S.baseWeek));
+  const g = (name, codes, note) => ({name, note, n:codes.length, b:sumBy(B.by,codes,'rev'), c:sumBy(C.by,codes,'rev'), bq:sumBy(B.by,codes,'qty'), cq:sumBy(C.by,codes,'qty')});
+  const T = g('전체', all);
+  const featured = g('이번 주 공지 상품', all.filter(c=>FC.has(c)));
+  const other = g('공지 안 한 상품', all.filter(c=>!FC.has(c)&&!FB.has(c)), '두 주 모두 매뉴얼에 없던 상품');
+  const groups = [
+    g('새로 공지', all.filter(c=>FC.has(c)&&!FB.has(c)), '이번 주 매뉴얼에 처음 들어간 상품'),
+    g('연속 공지', all.filter(c=>FC.has(c)&&FB.has(c)), '두 주 연속 매뉴얼에 들어간 상품'),
+    g('지난주만 공지', all.filter(c=>!FC.has(c)&&FB.has(c)), '이번 주 매뉴얼에서 빠진 상품'),
+    other
+  ];
+  const rows = [...FC].map(c=>({code:c, kind:prod(c).kind || (C.by[c]||B.by[c]||{}).kind || '', tag: FB.has(c)?'연속':'신규',
+    b:B.by[c]?B.by[c].rev:0, c:C.by[c]?C.by[c].rev:0, bq:B.by[c]?B.by[c].qty:0, cq:C.by[c]?C.by[c].qty:0, inData: !!(B.by[c]||C.by[c])}))
+    .filter(r=>r.inData).sort((x,y)=>(y.c-y.b)-(x.c-x.b));
+  return {T, featured, other, groups, rows, missing:[...FC].filter(c=>!B.by[c]&&!C.by[c])};
+}
+function fileBtn(slot, data, label){
+  return `<button class="btn ${data?'line':''}" data-act="picksales" data-slot="${slot}">${data?`${esc(data.label)} · 다른 파일로 바꾸기`:label}</button>`;
+}
 function vSales(){
-  const A = analyze();
-  const wkOpts = Object.keys(MANUALS).map(k=>`<option value="${k}" ${S.salesWeek===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
-  const intro = `<section class="card stack" style="gap:12px">
+  const wkOpts = sel => Object.keys(MANUALS).sort().map(k=>`<option value="${k}" ${sel===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
+  const cmpMode = S.salesMode==='cmp';
+  const head = `<section class="card stack" style="gap:12px">
       <h3>공지 상품 판매 분석</h3>
-      <p class="small muted" style="margin:0">기간별 판매분석 엑셀을 올리면, 매뉴얼에 공지한 품번이 그 기간 매출에서 차지한 비중을 계산합니다. 파일은 이 기기 안에서만 읽고 어디에도 올리지 않습니다.</p>
-      <label class="f" for="salesWeek">비교할 매뉴얼<select class="input" id="salesWeek">${wkOpts}</select></label>
-      <label class="f" for="salesPeriod">판매 기간<input class="input" id="salesPeriod" value="${esc(S.salesPeriod)}"></label>
-      <button class="btn ${A?'line':''}" data-act="picksales">${A?'다른 엑셀 파일 올리기':'판매 데이터 엑셀 올리기 (.xls / .xlsx)'}</button>
+      <div class="seg" role="group" aria-label="분석 방식">${[['cmp','두 주 비교'],['one','한 기간만']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${S.salesMode===k}">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:0">${cmpMode?'지난주와 이번 주 제품별 판매분석 엑셀을 올리면, 이번 주 매뉴얼에 공지한 상품의 매출이 지난주보다 얼마나 변했는지 비교합니다.':'판매분석 엑셀 하나로 공지 상품이 그 기간 매출에서 차지한 비중을 봅니다.'} 파일은 이 기기 안에서만 읽고 어디에도 올리지 않습니다.</p>
+      ${cmpMode?`<div class="stack" style="gap:8px"><span class="f">기준 주 (비교 대상)</span>
+        <select class="input" id="baseWeek" aria-label="기준 주 매뉴얼">${wkOpts(S.baseWeek)}</select>${fileBtn('base', S.salesBase, '기준 주 판매 엑셀 올리기')}</div>`:''}
+      <div class="stack" style="gap:8px"><span class="f">${cmpMode?'분석 주 (매뉴얼 효과를 볼 주)':'분석할 매뉴얼과 기간'}</span>
+        <select class="input" id="salesWeek" aria-label="분석 주 매뉴얼">${wkOpts(S.salesWeek)}</select>${fileBtn('cur', S.salesCur, cmpMode?'분석 주 판매 엑셀 올리기':'판매 엑셀 올리기 (.xls / .xlsx)')}</div>
       ${S.salesErr?`<p class="small" style="margin:0;color:var(--red)">${esc(S.salesErr)}</p>`:''}
-      ${A?`<span class="small muted">${esc(S.sales.file)} · 상품 ${A.nF+A.nN}개 스타일</span>`:''}
     </section>`;
-  if(!A) return intro;
-  const pct = (a,b) => b ? (a/b*100).toFixed(1) : '0.0';
+  return head + (cmpMode ? vCompareWeeks() : vOnePeriod());
+}
+function vCompareWeeks(){
+  const R = compareWeeks();
+  if(!R) return `<div class="empty">${S.salesBase||S.salesCur?'나머지 한 주 파일도 올려 주세요':'두 주의 판매 엑셀을 올리면 결과가 여기에 나와요'}</div>`;
+  const bl = S.salesBase.label, cl = S.salesCur.label;
+  const fc = chg(R.featured.b,R.featured.c), oc = chg(R.other.b,R.other.c), tc = chg(R.T.b,R.T.c);
+  const gap = (fc!=null&&oc!=null) ? fc-oc : null;
+  const maxD = Math.max(...R.rows.map(r=>Math.abs(r.c-r.b)), 1);
+  const tone = v => v==null?'':v>=0?'up':'down';
+  return `<section class="card stack" style="gap:14px">
+      <div><span class="eyebrow">${esc(bl)} → ${esc(cl)} · ${W(S.salesWeek).label} 공지 상품 ${R.featured.n}개</span>
+      <div style="font-size:26px;font-weight:700;line-height:1.25" class="num">공지 상품 매출 <span class="${tone(fc)}">${chgTxt(fc)}</span></div>
+      <p class="small muted" style="margin:2px 0 0">${manwon(R.featured.b)} → ${manwon(R.featured.c)}</p></div>
+      <div class="kpis">
+        <div class="kpi"><b class="num ${tone(oc)}">${chgTxt(oc)}</b><span>공지 안 한 상품</span><em>${manwon(R.other.b)} → ${manwon(R.other.c)}</em></div>
+        <div class="kpi"><b class="num ${tone(tc)}">${chgTxt(tc)}</b><span>브랜드 전체</span><em>${manwon(R.T.b)} → ${manwon(R.T.c)}</em></div>
+        <div class="kpi"><b class="num">${gap==null?'-':(gap>0?'+':'')+gap.toFixed(1)+'%p'}</b><span>공지 상품 − 그 외</span><em>증감률 차이</em></div>
+        <div class="kpi"><b class="num">${pctTxt(R.featured.b,R.T.b)}→${pctTxt(R.featured.c,R.T.c)}%</b><span>매출 비중</span><em>공지 상품 / 전체</em></div>
+      </div>
+    </section>
+    <section class="card stack" style="gap:8px">
+      <h3>상품 묶음별 변화</h3>
+      <div class="list">${R.groups.map(x=>{const v=chg(x.b,x.c);return `<div class="li"><div class="nm"><b>${esc(x.name)} <span class="muted" style="font-weight:500">${x.n}개</span></b><span>${esc(x.note)} · ${manwon(x.b)} → ${manwon(x.c)}</span></div><span class="num ${tone(v)}" style="font-weight:700">${chgTxt(v)}</span></div>`}).join('')}</div>
+    </section>
+    <section class="card stack" style="gap:10px">
+      <div class="row between"><h3>공지 상품별 매출 변화</h3><span class="small muted">${esc(bl)} → ${esc(cl)}</span></div>
+      <div class="dbars">${R.rows.map(r=>{const d=r.c-r.b, w=Math.abs(d)/maxD*50;return `<div class="dbar">
+        <div class="bl"><b class="num">${esc(r.code)}</b><span>${esc(r.kind)} · ${r.tag}</span></div>
+        <div class="bw"><div class="dt"><i class="${d>=0?'up':'down'}" style="${d>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></i></div>
+        <span class="num"><b class="${d>=0?'up':'down'}">${d>=0?'+':''}${manwon(d)}</b> · ${manwon(r.b)} → ${manwon(r.c)} · ${r.bq}→${r.cq}장</span></div></div>`}).join('')}</div>
+      ${R.missing.length?`<p class="small muted" style="margin:0">두 주 판매 데이터에 없는 공지 품번: ${R.missing.map(esc).join(', ')}</p>`:''}
+    </section>
+    <section class="card soft small stack" style="gap:6px">
+      <b>숫자를 읽을 때 주의할 점</b>
+      <span>· "공지 상품 − 그 외" 차이는 매뉴얼 효과를 짐작하는 값이지, 효과를 증명하는 값은 아니에요. 같은 주에 날씨·프로모션·입고가 함께 바뀌었을 수 있어요.</span>
+      <span>· "지난주만 공지" 상품도 오른 정도를 함께 보세요. 이 상품들까지 많이 올랐다면 매뉴얼보다 시즌(겨울 상품 수요) 영향이 큰 거예요.</span>
+      <span>· 매장별 판매 데이터가 있으면 사진 승인 매장과 미제출 매장을 비교해 더 정확히 볼 수 있어요.</span>
+    </section>`;
+}
+function vOnePeriod(){
+  const A = analyze();
+  if(!A) return `<div class="empty">판매 엑셀을 올리면 결과가 여기에 나와요</div>`;
   const max = Math.max(...A.F.map(b=>b.rev), 1);
-  return intro + `
-    <section class="card stack" style="gap:14px">
-      <div><span class="eyebrow">${esc(S.salesPeriod)} · ${W(S.salesWeek).label} 공지 상품 ${A.nF}개 스타일</span>
-      <div style="font-size:28px;font-weight:700;line-height:1.25" class="num">매출 비중 ${pct(A.fr,A.T.rev)}%</div>
+  return `<section class="card stack" style="gap:14px">
+      <div><span class="eyebrow">${esc(S.salesCur.label)} · ${W(S.salesWeek).label} 공지 상품 ${A.nF}개 스타일</span>
+      <div style="font-size:28px;font-weight:700;line-height:1.25" class="num">매출 비중 ${pctTxt(A.fr,A.T.rev)}%</div>
       <p class="small muted" style="margin:2px 0 0">전체 ${manwon(A.T.rev)} 중 ${manwon(A.fr)}</p></div>
       <div class="kpis">
-        <div class="kpi"><b class="num">${pct(A.fq,A.T.qty)}%</b><span>수량 비중</span><em class="num">${A.fq.toLocaleString()} / ${A.T.qty.toLocaleString()}장</em></div>
+        <div class="kpi"><b class="num">${pctTxt(A.fq,A.T.qty)}%</b><span>수량 비중</span><em class="num">${A.fq.toLocaleString()} / ${A.T.qty.toLocaleString()}장</em></div>
         <div class="kpi"><b class="num">${(A.avgF/(A.avgN||1)).toFixed(2)}배</b><span>스타일당 매출</span><em>공지 ${manwon(A.avgF)} · 그 외 ${manwon(A.avgN)}</em></div>
         <div class="kpi"><b class="num">${A.top10}개</b><span>매출 TOP 10 안</span><em>전체 ${A.nF+A.nN}개 스타일 중</em></div>
-        <div class="kpi"><b class="num">${pct(A.nF,A.nF+A.nN)}%</b><span>스타일 수 비중</span><em>${A.nF} / ${A.nF+A.nN}개</em></div>
+        <div class="kpi"><b class="num">${pctTxt(A.nF,A.nF+A.nN)}%</b><span>스타일 수 비중</span><em>${A.nF} / ${A.nF+A.nN}개</em></div>
       </div>
     </section>
     <section class="card stack" style="gap:10px">
@@ -783,7 +897,7 @@ function vSales(){
     </section>
     <section class="card stack" style="gap:8px">
       <h3>착장별</h3>
-      <div class="list">${A.groups.map(g=>`<div class="li"><div class="nm"><b>${esc(g.n)}</b><span class="num">${g.qty}장 · ${manwon(g.rev)}</span></div><span class="num" style="font-weight:700">${pct(g.rev,A.T.rev)}%</span></div>`).join('')}</div>
+      <div class="list">${A.groups.map(g=>`<div class="li"><div class="nm"><b>${esc(g.n)}</b><span class="num">${g.qty}장 · ${manwon(g.rev)}</span></div><span class="num" style="font-weight:700">${pctTxt(g.rev,A.T.rev)}%</span></div>`).join('')}</div>
       <p class="small muted" style="margin:0">여러 착장에 같이 쓰인 품번은 각 착장에 모두 더해져서, 착장별 합계는 공지 상품 전체보다 클 수 있어요.</p>
     </section>
     ${A.weak.length||A.missing.length?`<section class="card stack" style="gap:8px"><h3>확인이 필요한 품번</h3>
@@ -792,8 +906,7 @@ function vSales(){
     </section>`:''}
     <section class="card soft small stack" style="gap:6px">
       <b>숫자를 읽을 때 주의할 점</b>
-      <span>· 공지 상품은 원래 잘 팔릴 신상품·겨울 아이템 위주로 고르기 때문에, 위 배수가 모두 매뉴얼 효과라고 볼 수는 없어요.</span>
-      <span>· 매뉴얼 효과를 따로 보려면 공지 전 같은 길이 기간(예: 11/9~11/12) 판매와 비교하거나, 매장별 판매를 받아 사진 승인 매장과 미제출 매장을 비교해야 해요.</span>
+      <span>· 공지 상품은 원래 잘 팔릴 신상품·겨울 아이템 위주로 고르기 때문에, 위 배수가 모두 매뉴얼 효과라고 볼 수는 없어요. 매뉴얼 효과는 "두 주 비교"로 지난주와 비교해 보세요.</span>
     </section>`;
 }
 
@@ -872,10 +985,11 @@ async function save(filename, make){
 // ---- 이벤트 ----
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-slide],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-smode],[data-slide],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   if((el.matches('.sheet-bg')) && e.target.closest('[data-stop]')) return;
   const d = el.dataset;
+  if(d.smode){ S.salesMode=d.smode; return render(); }
   if(d.slide){ S.viewer = {week:CUR, t:typeOf(S.store), i:+d.slide}; return render(); }
   if(d.slideAdmin){ const st=STORES.find(x=>x.name===S.cmp.store); S.viewer = {week:CUR, t:st.type, i:+d.slideAdmin}; return render(); }
   if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
@@ -955,7 +1069,7 @@ document.addEventListener('click', async e=>{
   if(a==='saveone'){ const n=S.detail, st=STORES.find(x=>x.name===n); return save(`${W(CUR).label.replace(' ','')}_${safe(n)}.zip`, ()=>zipRows(W(CUR).label.replace(' ',''), [{w:W(CUR), s:st, x:sub(n)}])); }
   if(a==='zipperiod'){ const name=`매장사진_${S.dlFrom.slice(5).replace('-','')}-${S.dlTo.slice(5).replace('-','')}`; return save(name+'.zip', ()=>zipRows(name, periodSubs())); }
   if(a==='pickfile'){ document.getElementById('noticeFile').click(); return; }
-  if(a==='picksales'){ document.getElementById('salesFile').click(); return; }
+  if(a==='picksales'){ S.pickSlot=d.slot||'cur'; document.getElementById('salesFile').click(); return; }
   if(a==='copyD'){ const f=S.nform; f.type='D'; f.items=itemsOf(CUR,'D').map(x=>({...x})); toast('백화점용 초안을 만들었어요 · 장표 순서가 백화점 기준으로 바뀌었어요'); return; }
   if(a==='publish'){ const f=S.nform; f.week=document.getElementById('nWeek').value; f.due=document.getElementById('nDue').value;
     S.notices.push({week:f.week, type:f.type, posted:'방금', due:f.due, slides:f.files.length||'-'});
@@ -974,9 +1088,9 @@ document.addEventListener('change', async e=>{
     t.value=''; S.camFor=null; render();
   }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
-  if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ S.sales = await readSales(t.files[0]); }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); }
+  if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ const r = await readSales(t.files[0]); if(S.pickSlot==='base') S.salesBase=r; else S.salesCur=r; }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); }
   if(t.id==='salesWeek'){ S.salesWeek=t.value; render(); }
-  if(t.id==='salesPeriod'){ S.salesPeriod=t.value; render(); }
+  if(t.id==='baseWeek'){ S.baseWeek=t.value; render(); }
   if(t.id==='dlFrom'||t.id==='dlTo'){ S[t.id]=t.value; if(S.dlFrom>S.dlTo){ if(t.id==='dlFrom') S.dlTo=S.dlFrom; else S.dlFrom=S.dlTo; } render(); }
   if(t.dataset.pick){ S.picks[t.dataset.pick]=t.checked; render(); }
   if(t.dataset.nreq!==undefined){ S.nform.items[+t.dataset.nreq].req=t.checked; render(); }
