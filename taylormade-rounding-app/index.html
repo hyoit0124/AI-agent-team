@@ -217,6 +217,17 @@ a.btn{text-decoration:none}
 .bt{position:relative;height:10px;background:var(--surface);border-radius:5px;overflow:hidden}
 .bt i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:5px}
 details summary{list-style:revert}
+.sheet > *{flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipbtn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pg{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface);max-width:100%;border:0;padding:0}
+.pg img{width:100%;height:100%;object-fit:cover;display:block}
+.pg button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,23,28,.72);color:#fff;font-size:13px;line-height:28px;padding:0}
+.pg.sample{background:repeating-linear-gradient(135deg,var(--surface) 0 10px,var(--gray-soft) 10px 20px);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.strip .pg{flex:0 0 56px;width:56px;height:56px;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.strip .pg.on{outline:3px solid var(--accent);outline-offset:-3px}
 .up{color:var(--green)} .down{color:var(--red)}
 .dbars{display:flex;flex-direction:column;gap:9px}
 .dbar{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
@@ -230,7 +241,7 @@ details summary{list-style:revert}
 </head>
 <body>
 <div id="root"></div>
-<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="cam" accept="image/*" multiple hidden>
 <input type="file" id="noticeFile" accept="image/*,application/pdf" multiple hidden>
 <input type="file" id="salesFile" accept=".xls,.xlsx" hidden>
 
@@ -381,10 +392,14 @@ const at = (wk, r, maxDay) => { const d = addDays(W(wk).mon, Math.floor(r()*(max
   }
 })();
 
+for(const [k,x] of Object.entries(subs)){ x.photos=[]; x.photoBlobs=[]; if(x.sample) x.nSample = 6 + hash(k)%4; }
+const photoList = x => x.photos && x.photos.length ? x.photos.map((u,i)=>({url:u, blob:x.photoBlobs ? x.photoBlobs[i] : null})) : (x.sample ? Array.from({length:x.nSample||6}, ()=>({url:null, blob:null})) : []);
+const MAXPH = 30;
+
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
-  draft:{}, camFor:null, popStamp:false, slideIdx:0, viewer:null,
+  draft:[], popStamp:false, slideIdx:0, viewer:null,
   notices:[
     {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
@@ -517,29 +532,25 @@ function vHome(){
 }
 
 function vUpload(){
-  const s = sub(S.store), its = itemsOf(CUR, typeOf(S.store)), m = manualOf(CUR, typeOf(S.store));
+  const s = sub(S.store), t = typeOf(S.store), its = itemsOf(CUR, t);
   if(s.status==='wait' || s.status==='ok'){
     return `<section class="card stack" style="gap:10px;text-align:center;padding:28px 16px">
       <div style="margin:0 auto;width:56px;height:56px;border-radius:50%;background:var(--green-soft);color:var(--green);display:flex;align-items:center;justify-content:center">${I.check.replace('<svg','<svg width="28" height="28"')}</div>
       <h2>${s.status==='ok'?'승인되었습니다':'제출했습니다'}</h2>
-      <p class="muted small">${s.status==='ok'?'이번 주 스탬프를 받았어요.':'관리자 검수 후 승인되면 스탬프가 지급됩니다.'}<br>${s.at?stamp(s.at):''} · ${esc(s.by||'')}</p>
+      <p class="muted small">${s.status==='ok'?'이번 주 스탬프를 받았어요.':'관리자 검수 후 승인되면 스탬프가 지급됩니다.'}<br>사진 ${photoList(s).length}장 · ${s.at?stamp(s.at):''} · ${esc(s.by||'')}</p>
     </section>`;
   }
-  const done = its.filter((it,i)=>S.draft[i]).length;
-  const reqLeft = its.filter((it,i)=>it.req && !S.draft[i]).length;
-  return `<section class="stack" style="gap:6px">
-      <div class="row between"><h3>촬영 항목 · ${W(CUR).label}</h3><span class="small muted num">${done} / ${its.length}</span></div>
-      <div class="progress"><i style="width:${Math.round(done/its.length*100)}%"></i></div>
+  const n = S.draft.length;
+  return `<section class="card stack" style="gap:10px">
+      <div class="row between"><h3>사진 업로드 · ${W(CUR).label}</h3><span class="small muted num">${n}장</span></div>
+      <p class="small muted" style="margin:0">매뉴얼대로 연출한 곳을 찍어 한 번에 올려 주세요. 앨범에서 여러 장을 한꺼번에 고를 수 있어요.</p>
+      <span class="f">이번 주 찍을 곳 (누르면 장표가 열려요)</span>
+      <div class="chips">${its.map(it=>`<button class="chipbtn" data-slide="${it.slide}">${esc(it.n)}${it.req?'':' (선택)'}</button>`).join('')}</div>
     </section>
-    <section class="card" style="padding-block:4px">
-      ${its.map((it,i)=>`<div class="item">
-        ${S.draft[i] ? `<div class="thumb"><img src="${S.draft[i].url}" alt="${esc(it.n)} 사진"></div>` : `<button class="thumb" data-slide="${it.slide}" aria-label="${esc(it.n)} 기준 장표 보기"><img src="${m.src(it.slide)}" alt=""><em>기준</em></button>`}
-        <div class="t"><b>${esc(it.n)}${it.req?'<span class="req">필수</span>':''}</b><span>${esc(it.d)}</span></div>
-        <button class="camera ${S.draft[i]?'done':''}" data-shoot="${i}">${S.draft[i]?'다시 찍기':'촬영'}</button>
-      </div>`).join('')}
-    </section>
+    ${n?`<div class="pgrid">${S.draft.map((p,i)=>`<div class="pg"><img src="${p.url}" alt="올릴 사진 ${i+1}"><button data-rm="${i}" aria-label="${i+1}번 사진 빼기">✕</button></div>`).join('')}</div>`:''}
+    <button class="btn ${n?'line':''}" data-act="addphotos" ${n>=MAXPH?'disabled':''}>${I.cam.replace('<svg','<svg width="20" height="20"')} ${n>=MAXPH?`최대 ${MAXPH}장까지 올릴 수 있어요`:n?'사진 더 추가':'사진 찍기 · 앨범에서 고르기'}</button>
     <label class="f" for="memo">메모 (선택)<input class="input" id="memo" placeholder="예: 패딩 큐롯 미입고" value="${esc(S.memo||'')}"></label>
-    <button class="btn" data-act="submit" ${reqLeft?'disabled':''}>${reqLeft?`필수 항목 ${reqLeft}개 남음`:'제출하기'}</button>`;
+    <button class="btn" data-act="submit" ${n?'':'disabled'}>${n?`사진 ${n}장 제출하기`:'사진을 1장 이상 올려 주세요'}</button>`;
 }
 
 function stampCount(name, weeks){ return weeks.filter(w=>subs[w.key+'|'+name]?.status==='ok').length; }
@@ -593,20 +604,19 @@ function vStatus(){
 }
 
 function vDetail(){
-  const name = S.detail, s = sub(name), st = STORES.find(x=>x.name===name), its = itemsOf(CUR, st.type), m = manualOf(CUR, st.type);
+  const name = S.detail, s = sub(name), st = STORES.find(x=>x.name===name), its = itemsOf(CUR, st.type);
   const [l,cl] = ST[s.status];
-  const has = s.status!=='none';
+  const has = s.status!=='none', photos = photoList(s);
   return `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-label="${esc(name)} 상세" data-stop>
     <div class="grab"></div>
     <div class="row between"><div><h2 style="margin:0">${esc(name)}</h2><span class="small muted">${TYPE[st.type]} · ${esc(st.region)} · <span class="num">${esc(st.tel)}</span></span></div><span class="pill ${cl}">${l}</span></div>
-    ${has ? `<p class="small muted" style="margin:0">${W(CUR).label} · ${stamp(s.at)} · ${esc(s.by)} 업로드${s.memo?' · 메모: '+esc(s.memo):''}</p>
-    <p class="small" style="margin:0">사진마다 <b>가이드 비교</b>를 눌러 매뉴얼 장표와 나란히 보고, 품번별로 맞는지 체크하세요.</p>
-    <div class="ph">${its.map((it,i)=>{const v=s.verdict[i];const p=s.photos[i];const diffs=Object.values(s.check[i]||{}).filter(x=>x==='diff').length;return `<div class="phc">
-      <div class="img ${p?'':'sample'}">${p?`<img src="${p}" alt="${esc(it.n)}">`:(s.sample?`예시 사진<br>${esc(it.n)}`:'사진 없음')}</div>
-      <div class="cap"><b>${esc(it.n)} <span class="muted num" style="font-weight:500">· 장표 ${it.slide}</span></b>
-      ${v?`<span class="small" style="color:var(${v==='ok'?'--green':'--amber'});font-weight:700">${v==='ok'?'가이드와 같음':'다른 부분 '+(diffs||'')+(diffs?'개':'있음')}</span>`:''}
-      <button class="btn sm line" style="width:100%" data-cmp="${i}">가이드 비교</button></div></div>`}).join('')}</div>
-    <label class="f" for="reason">보완 사유 (보완 요청 시 매장에 전달)<textarea class="input" id="reason" placeholder="가이드 비교에서 '다름'을 고르면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
+    ${has ? `<p class="small muted" style="margin:0">${W(CUR).label} · ${stamp(s.at)} · ${esc(s.by)} · 사진 ${photos.length}장${s.memo?' · 메모: '+esc(s.memo):''}</p>
+    <div class="pgrid">${photos.map((p,k)=>p.url?`<button class="pg" data-cmp="0" data-p="${k}" aria-label="매장 사진 ${k+1}"><img src="${p.url}" alt=""></button>`:`<div class="pg sample">예시 ${k+1}</div>`).join('')}</div>
+    <div class="stack" style="gap:2px"><h3>가이드 항목별 비교</h3><span class="small muted">항목마다 매뉴얼 장표와 매장 사진을 나란히 보고, 품번별로 맞음·다름을 체크하세요.</span></div>
+    <div class="list">${its.map((it,i)=>{const v=s.verdict[i];const diffs=Object.entries(s.check[i]||{}).filter(([k,x])=>!k.startsWith('note:')&&x==='diff').length;return `<div class="crow">
+      <div class="nm"><b>${esc(it.n)}</b><span>장표 ${it.slide}${it.codes?` · 품번 ${it.codes.length}개`:''}${v?` · <b style="color:var(${v==='ok'?'--green':'--amber'})">${v==='ok'?'가이드와 같음':diffs?`다른 부분 ${diffs}개`:'다름'}</b>`:''}</span></div>
+      <button class="btn sm line" data-cmp="${i}">비교</button></div>`}).join('')}</div>
+    <label class="f" for="reason">보완 사유 (보완 요청 시 매장에 전달)<textarea class="input" id="reason" placeholder="비교에서 '다름'을 고르면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
     <label class="check" style="border:1px solid var(--line);border-radius:10px"><input type="checkbox" id="best" ${s.best?'checked':''}> <span><b>베스트 VM</b><br><span class="small muted">포상 선정 때 참고합니다</span></span></label>
     <div class="row"><button class="btn warn" data-act="fix">보완 요청</button><button class="btn" data-act="approve">승인</button></div>
     <button class="btn line" data-act="saveone">${I.folder.replace('<svg','<svg width="18" height="18"')} 이 매장 사진 저장 (ZIP)</button>`
@@ -620,14 +630,15 @@ function vCompare(){
   const {store, i} = S.cmp, st = STORES.find(x=>x.name===store), s = sub(store), it = itemsOf(CUR, st.type)[i], m = manualOf(CUR, st.type);
   const chk = s.check[i] || (s.check[i] = {});
   const rows = it.codes ? it.codes.map(c=>({key:c, p:prod(c), alt: it.alt && it.alt[c]})) : [{key:'연출', label:it.d}];
-  const photo = s.photos[i];
+  const photos = photoList(s), pi = Math.min(S.cmp.p||0, Math.max(0,photos.length-1)), ph = photos[pi], photo = ph && ph.url;
   return `<div class="viewer light" role="dialog" aria-label="가이드 비교">
     <div class="vt"><b>${esc(store)} · ${esc(it.n)}</b><button data-act="cmpclose">닫기</button></div>
     <div class="cmpbody">
       <div class="pair">
         <figure><figcaption>가이드 · 장표 ${it.slide}</figcaption><button class="pimg" data-slide-admin="${it.slide}"><img src="${m.src(it.slide)}" alt="가이드 장표"></button></figure>
-        <figure><figcaption>매장 사진${s.at?' · '+stamp(s.at):''}</figcaption><div class="pimg ${photo?'':'sample'}">${photo?`<img src="${photo}" alt="매장 사진">`:'예시 데이터라 실제 매장 사진이 없어요'}</div></figure>
+        <figure><figcaption>매장 사진 ${photos.length?(pi+1)+' / '+photos.length:''}</figcaption><div class="pimg ${photo?'':'sample'}">${photo?`<img src="${photo}" alt="매장 사진">`:'예시 데이터라 실제 매장 사진이 없어요'}</div></figure>
       </div>
+      ${photos.length>1?`<div class="stack" style="gap:6px"><span class="small muted">가이드와 맞춰 볼 매장 사진을 고르세요</span><div class="strip">${photos.map((q,k)=>`<button class="pg ${k===pi?'on':''} ${q.url?'':'sample'}" data-cp="${k}" aria-label="매장 사진 ${k+1} 보기">${q.url?`<img src="${q.url}" alt="">`:k+1}</button>`).join('')}</div></div>`:''}
       <section class="stack" style="gap:8px">
         <div class="row between"><h3>${it.codes?'착장 품번 체크':'연출 체크'}</h3><span class="small muted">맞음 / 다름</span></div>
         <div class="list">${rows.map(r=>{const v=chk[r.key];return `<div class="crow">
@@ -640,7 +651,7 @@ function vCompare(){
       <section class="card soft stack" style="gap:8px">
         <div class="row between"><b class="small">AI 자동 비교</b>${S.aiKey?'<span class="small muted">연결됨</span>':''}</div>
         ${S.aiKey ? `<p class="small muted" style="margin:0">가이드 장표와 매장 사진을 AI가 비교해 위 체크를 미리 채웁니다. 결과는 꼭 눈으로 확인해 주세요. 1회 비교에 몇십 원 정도의 API 요금이 듭니다.</p>
-          <button class="btn sm" style="width:100%" data-act="ai" ${photo&&!S.aiBusy?'':'disabled'}>${S.aiBusy?'비교하는 중…':photo?'AI로 비교하기':'실제 매장 사진이 있어야 비교할 수 있어요'}</button>
+          <button class="btn sm" style="width:100%" data-act="ai" ${ph&&ph.blob&&!S.aiBusy?'':'disabled'}>${S.aiBusy?'비교하는 중…':photo?'AI로 비교하기':'실제 매장 사진이 있어야 비교할 수 있어요'}</button>
           ${S.aiErr?`<p class="small" style="margin:0;color:var(--red)">${esc(S.aiErr)}</p>`:''}
           <button class="linkbtn" data-act="aikeyclear" style="align-self:flex-start;padding:0">API 키 지우기</button>`
         : `<p class="small muted" style="margin:0">Anthropic API 키를 넣으면 사진 비교를 AI가 먼저 해 줍니다. 키는 이 기기에만 저장됩니다.</p>
@@ -658,7 +669,7 @@ async function toB64(src){
 }
 async function aiCompare(){
   const {store, i} = S.cmp, st = STORES.find(x=>x.name===store), s = sub(store), it = itemsOf(CUR, st.type)[i], m = manualOf(CUR, st.type);
-  const blob = s.photoBlobs && s.photoBlobs[i]; if(!blob) return;
+  const ph = photoList(s)[S.cmp.p||0], blob = ph && ph.blob; if(!blob) return;
   S.aiBusy = true; S.aiErr=''; render();
   try{
     const [g, p] = await Promise.all([toB64(m.src(it.slide)), toB64(blob)]);
@@ -924,7 +935,7 @@ function periodSubs(){
 function vSave(){
   const list = periodSubs();
   const stores = new Set(list.map(r=>r.s.name)).size;
-  const photos = list.reduce((a,r)=>a+itemsOf(r.w.key,r.s.type).filter((it,i)=>r.x.photoBlobs?.[i] || r.x.sample).length,0);
+  const photos = list.reduce((a,r)=>a+photoList(r.x).length,0);
   return `<section class="card stack" style="gap:12px">
       <h3>기간 정해서 사진 저장</h3>
       <p class="small muted" style="margin:0">정한 기간에 매장에서 올린 사진을 매장명 폴더로 묶어 ZIP 파일 하나로 내려받습니다.</p>
@@ -932,8 +943,8 @@ function vSave(){
       <div class="seg" role="group" aria-label="공지 구분">${[['all','전체'],['A','대리점용'],['D','백화점용']].map(([k,l])=>`<button data-dlt="${k}" aria-pressed="${S.dlType===k}">${l}</button>`).join('')}</div>
       <pre class="card soft small" style="margin:0;overflow-x:auto;font-family:ui-monospace,Menlo,monospace;line-height:1.6">매장사진_${S.dlFrom.slice(5).replace('-','')}-${S.dlTo.slice(5).replace('-','')}/
   롯데잠실/
-    11월3주차_01_프로모션POP.jpg
-    11월3주차_02_착장1.jpg
+    11월3주차_01.jpg
+    11월3주차_02.jpg
   …</pre>
       <button class="btn" data-act="zipperiod" ${list.length?'':'disabled'}>${list.length?`${stores}개 매장 · 사진 ${photos}장 저장`:'이 기간에 올라온 사진이 없어요'}</button>
     </section>
@@ -969,9 +980,9 @@ async function zipRows(rootName, rows){
   const zip = new JSZip(), root = zip.folder(safe(rootName));
   for(const {w,s,x} of rows){
     const f = root.folder(safe(s.name));
-    for(const [i,it] of itemsOf(w.key, s.type).entries()){
-      let blob = x.photoBlobs && x.photoBlobs[i] ? x.photoBlobs[i] : (x.sample ? await placeholder(it.n) : null);
-      if(blob) f.file(`${w.label.replace(' ','')}_${String(i+1).padStart(2,'0')}_${it.k}.jpg`, blob);
+    for(const [k,q] of photoList(x).entries()){
+      const blob = q.blob || (x.sample ? await placeholder('매장 사진 '+(k+1)) : null);
+      if(blob) f.file(`${w.label.replace(' ','')}_${String(k+1).padStart(2,'0')}.jpg`, blob);
     }
   }
   return zip.generateAsync({type:'blob'});
@@ -985,7 +996,7 @@ async function save(filename, make){
 // ---- 이벤트 ----
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-smode],[data-slide],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-smode],[data-slide],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-shoot],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   if((el.matches('.sheet-bg')) && e.target.closest('[data-stop]')) return;
   const d = el.dataset;
@@ -999,18 +1010,20 @@ document.addEventListener('click', async e=>{
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
   if(d.open){ S.detail=d.open; return render(); }
-  if(d.cmp!==undefined){ const s=sub(S.detail); s.reason=document.getElementById('reason')?.value ?? s.reason; S.cmp={store:S.detail, i:+d.cmp}; S.aiErr=''; return render(); }
+  if(d.cmp!==undefined){ const s=sub(S.detail); s.reason=document.getElementById('reason')?.value ?? s.reason; S.cmp={store:S.detail, i:+d.cmp, p:+(d.p||0)}; S.aiErr=''; return render(); }
+  if(d.cp!==undefined){ S.cmp.p=+d.cp; S.aiErr=''; return render(); }
+  if(d.rm!==undefined){ S.memo=document.getElementById('memo')?.value||S.memo; const [x]=S.draft.splice(+d.rm,1); if(x) URL.revokeObjectURL(x.url); return render(); }
   if(d.ck){ const [k,v]=d.ck.split('|'); const s=sub(S.cmp.store); const c=s.check[S.cmp.i]||(s.check[S.cmp.i]={}); c[k]=c[k]===v?undefined:v; return render(); }
   if(d.month){ S.awardMonth=d.month; S.picks={}; return render(); }
   if(d.ntype){ S.nform.type=d.ntype; S.nform.items=null; return render(); }
   if(d.dlt){ S.dlType=d.dlt; return render(); }
   if(d.fbt){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; S.fbTarget=d.fbt; return render(); }
-  if(d.shoot!==undefined){ S.camFor=+d.shoot; S.memo=document.getElementById('memo')?.value||''; document.getElementById('cam').click(); return; }
+  if(d.act==='addphotos'){ S.memo=document.getElementById('memo')?.value||''; document.getElementById('cam').click(); return; }
   const a = d.act;
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
     if((S.loginMode||'store')==='store'){ S.role='store'; S.store=document.getElementById('loginStore').value; S.tab='home';
-      const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:{},verdict:{},check:{}}; } S.draft={}; }
+      const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:{},verdict:{},check:{}}; } S.draft=[]; }
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
   }
@@ -1018,9 +1031,10 @@ document.addEventListener('click', async e=>{
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
     const now=new Date();
+    const n=S.draft.length;
     subs[CUR+'|'+S.store]={status:'wait', at:now, by:S.account, memo:document.getElementById('memo')?.value||'',
-      photos:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.url])), photoBlobs:Object.fromEntries(Object.entries(S.draft).map(([i,v])=>[i,v.blob])), verdict:{}, check:{}, reason:'', best:false};
-    S.draft={}; toast('제출했습니다. 검수 후 스탬프가 지급됩니다'); return;
+      photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false};
+    S.draft=[]; S.memo=''; toast(`사진 ${n}장을 제출했습니다. 검수 후 스탬프가 지급됩니다`); return;
   }
   if(a==='cmpclose'){ S.cmp=null; return render(); }
   if(a==='cmpsave'){
@@ -1083,9 +1097,12 @@ document.addEventListener('click', async e=>{
 });
 document.addEventListener('change', async e=>{
   const t = e.target;
-  if(t.id==='cam' && t.files[0] && S.camFor!==null){
-    try{ const r = await compress(t.files[0]); S.draft[S.camFor]=r; }catch(err){ toast('사진을 읽지 못했어요. 다시 찍어 주세요'); }
-    t.value=''; S.camFor=null; render();
+  if(t.id==='cam' && t.files.length){
+    const files=[...t.files]; t.value=''; let bad=0, over=0;
+    S.toast=`사진 ${files.length}장을 준비하는 중…`; render();
+    for(const f of files){ if(S.draft.length>=MAXPH){ over++; continue; } try{ S.draft.push(await compress(f)); }catch(err){ bad++; } }
+    S.toast=null; render();
+    if(bad||over) toast([bad?`${bad}장은 읽지 못했어요`:'', over?`최대 ${MAXPH}장이라 ${over}장은 빠졌어요`:''].filter(Boolean).join(' · '));
   }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
   if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ const r = await readSales(t.files[0]); if(S.pickSlot==='base') S.salesBase=r; else S.salesCur=r; }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); }
