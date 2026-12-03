@@ -1,0 +1,23 @@
+rules_version = '2';
+// 매장 관리 어플 · Storage 보안 규칙 (사진)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['ADMIN_EMAIL'];
+    }
+    function myStore(store) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/sessions/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/sessions/$(request.auth.uid)).data.store == store;
+    }
+    // photos/주차/매장명/파일.jpg
+    match /photos/{week}/{store}/{file} {
+      allow read: if isAdmin() || myStore(store);
+      allow create: if myStore(store)
+        && request.resource.size < 4 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+  }
+}

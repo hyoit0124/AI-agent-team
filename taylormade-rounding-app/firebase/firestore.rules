@@ -1,0 +1,50 @@
+rules_version = '2';
+// 매장 관리 어플 · Firestore 보안 규칙
+// 관리자 이메일은 아래 ADMIN 목록 한 곳만 바꾸면 됩니다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['ADMIN_EMAIL'];
+    }
+    function sessPath() { return /databases/$(database)/documents/sessions/$(request.auth.uid); }
+    function codeOf(store) { return get(/databases/$(database)/documents/codes/$(store)).data.code; }
+    // 로그인한 매장 = 이 매장이고, 그동안 코드가 바뀌지 않았을 때만 통과
+    function myStore(store) {
+      return signedIn() && exists(sessPath())
+        && get(sessPath()).data.store == store
+        && get(sessPath()).data.code == codeOf(store);
+    }
+
+    // 매장 로그인 코드: 관리자만 보고 바꿈
+    match /codes/{store} {
+      allow read, write: if isAdmin();
+    }
+    // 매장 로그인 기록: 코드가 맞아야 만들 수 있음
+    match /sessions/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['store','code','account','at'])
+        && exists(/databases/$(database)/documents/codes/$(request.resource.data.store))
+        && request.resource.data.code == codeOf(request.resource.data.store);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    // 주차별 제출: 문서 이름 = 주차__매장명
+    match /subs/{id} {
+      allow read: if isAdmin() || myStore(id.split('__')[1]);
+      allow create, update: if isAdmin() || (
+        myStore(id.split('__')[1])
+        && request.resource.data.store == id.split('__')[1]
+        && request.resource.data.status == 'wait'
+        && (resource == null || resource.data.status != 'ok')
+      );
+      allow delete: if isAdmin();
+    }
+    // 관리자 메시지(카톡 발송 기록)
+    match /msgs/{id} {
+      allow read: if isAdmin() || myStore(resource.data.store);
+      allow write: if isAdmin();
+    }
+  }
+}
