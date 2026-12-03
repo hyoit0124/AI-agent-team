@@ -343,6 +343,15 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 .picked div{display:flex;flex-direction:column}
 .picked b{font-size:17px}
 .accent-t{color:var(--accent);font-weight:700}
+
+.olook{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.olook img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff}
+.osex{font-size:12px;font-weight:700;color:var(--accent);margin-top:4px}
+.orow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.orow:first-of-type{border-top:0}
+.orow .nm{flex:1;min-width:0;display:flex;flex-direction:column}
+.orow .nm span{font-size:12px;color:var(--muted)}
+.orow.miss{opacity:.6}
 </style>
 </head>
 <body>
@@ -528,7 +537,7 @@ const S = {
   awardMonth:'11', picks:{}, gift:'사은품 추가 제공', awards:[],
   saveMonth:'11', savedM:{}, deletedM:{}, confirmDel:false,
   dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
-  salesMode:'cmp', salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
+  salesMode:'outer', outerWeeks:['11-3','11-4'], salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
   contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{}, msgs:{}, seen:{},
   aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', true), aiBusy:false, aiProg:'', aiErr:'', toast:null
 };
@@ -1294,12 +1303,77 @@ function compareWeeks(){
 function fileBtn(slot, data, label){
   return `<button class="btn ${data?'line':''}" data-act="picksales" data-slot="${slot}">${data?`${esc(data.label)} · 다른 파일로 바꾸기`:label}</button>`;
 }
+// ---- 마네킹 착장 아우터 판매 비교 ----
+const OUTER_RE = /^T[MW](DJ|JU|JP|DV|SC)/;   // 다운점퍼·점퍼·패딩점퍼·다운베스트·패딩 가디건
+function outerLooks(weeks){
+  const looks = new Map();
+  for(const wk of weeks) for(const t of ['A','D']){
+    const m = MANUALS[wk] && MANUALS[wk][t]; if(!m) continue;
+    for(const it of m.items){
+      if(!/착장/.test(it.k) || !it.codes) continue;
+      const L = looks.get(it.n) || {n:it.n, src:m.src(it.slide), weeks:new Set(), M:new Set(), W:new Set()};
+      L.weeks.add(wk);
+      for(const c of [...it.codes, ...Object.values(it.alt||{})]) if(OUTER_RE.test(c)) L[c[1]].add(c);
+      looks.set(it.n, L);
+    }
+  }
+  return [...looks.values()];
+}
+function vOuter(){
+  const base = S.salesBase, cur = S.salesCur, wks = S.outerWeeks;
+  const head = `<div class="stack" style="gap:8px"><span class="f">분석할 주간 매뉴얼 (착장 아우터를 가져올 주)</span>
+      <div class="weekbar">${Object.keys(MANUALS).sort((a,b)=>W(a).mon.localeCompare(W(b).mon)).map(k=>`<button data-oweek="${k}" aria-pressed="${wks.includes(k)}">${W(k).label.replace('주차','주')}</button>`).join('')}</div></div>
+    <div class="stack" style="gap:8px"><span class="f">직전 기간 판매 엑셀 (예: 11월 1-2주)</span>${fileBtn('base', base, '직전 기간 엑셀 올리기')}</div>
+    <div class="stack" style="gap:8px"><span class="f">분석 기간 판매 엑셀 (예: 11월 3-4주)</span>${fileBtn('cur', cur, '분석 기간 엑셀 올리기')}</div>`;
+  if(!base || !cur) return `<section class="card stack" style="gap:12px">${head}</section><div class="empty-up">두 기간 엑셀을 모두 올리면 마네킹 착장의 남·녀 아우터만 골라 비교해요</div>`;
+  const looks = outerLooks(wks);
+  const feat = new Set(looks.flatMap(L=>[...L.M, ...L.W]));
+  const g = (by,c,f) => by[c] ? by[c][f] : 0;
+  const has = c => !!(base.by[c] || cur.by[c]);
+  const sum = (codes, by, f) => codes.reduce((a,c)=>a+g(by,c,f),0);
+  const fIn = [...feat].filter(has);
+  const others = [...new Set([...Object.keys(base.by), ...Object.keys(cur.by)])].filter(c=>OUTER_RE.test(c) && !feat.has(c));
+  const fb = sum(fIn, base.by,'rev'), fc = sum(fIn, cur.by,'rev'), ob = sum(others, base.by,'rev'), oc = sum(others, cur.by,'rev');
+  const fch = chg(fb,fc), och = chg(ob,oc);
+  const sexCh = x => { const cs = fIn.filter(c=>c[1]===x); return {b:sum(cs,base.by,'rev'), c:sum(cs,cur.by,'rev'), q0:sum(cs,base.by,'qty'), q1:sum(cs,cur.by,'qty')}; };
+  const men = sexCh('M'), wom = sexCh('W');
+  const pill = v => v==null ? '<span class="pill s-wait">신규</span>' : `<span class="pill ${v>=0?'s-ok':'s-none'}">${chgTxt(v)}</span>`;
+  const row = c => { const p=prod(c), k=(base.by[c]||cur.by[c]||{}).kind || p.kind || '';
+    if(!has(c)) return `<div class="orow miss"><div class="nm"><b class="num">${c}</b><span>${esc(k||'아우터')} · 판매 엑셀에 없는 품번</span></div><span class="small muted">데이터 없음</span></div>`;
+    const v = chg(g(base.by,c,'rev'), g(cur.by,c,'rev'));
+    return `<div class="orow"><div class="nm"><b class="num">${c}</b><span>${esc(k)} · ${g(base.by,c,'qty')}장 → <b>${g(cur.by,c,'qty')}장</b> · ${manwon(g(base.by,c,'rev'))} → <b>${manwon(g(cur.by,c,'rev'))}</b></span></div>${pill(v)}</div>`; };
+  const missing = [...feat].filter(c=>!has(c));
+  const diff = fch!=null && och!=null ? fch-och : null;
+  return `<section class="card stack" style="gap:12px">${head}</section>
+    <section class="hero">
+      <span class="eyebrow">${wks.map(k=>W(k).label.replace('주차','주')).join('·')} 마네킹 착장 아우터 · ${esc(base.label)} → ${esc(cur.label)}</span>
+      <div class="big num">${fch==null?'신규':chgTxt(fch)}</div>
+      <span style="font-size:14px">착장 아우터 매출 ${manwon(fb)} → ${manwon(fc)} · 같은 기간 나머지 아우터는 <b>${och==null?'-':chgTxt(och)}</b></span>
+      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><b class="num">${diff==null?'-':(diff>=0?'+':'')+diff.toFixed(1)+'%p'}</b><span>나머지 아우터 대비</span></div>
+        <div class="stat"><b class="num">${chgTxt(chg(men.b,men.c)??0)}</b><span>남성 착장 아우터</span></div>
+        <div class="stat"><b class="num">${chgTxt(chg(wom.b,wom.c)??0)}</b><span>여성 착장 아우터</span></div>
+      </div>
+    </section>
+    ${looks.map(L=>`<article class="mcard"><div class="olook"><img src="${L.src}" alt="" loading="lazy"><div><h3>${esc(L.n)}</h3><span class="small muted">${[...L.weeks].map(k=>W(k).label.replace('주차','주')).join('·')} 매뉴얼</span></div></div>
+      <div class="mbody">
+        <div class="osex">남성 아우터</div>${[...L.M].map(row).join('') || '<p class="small muted" style="margin:0">아우터 품번 없음</p>'}
+        <div class="osex">여성 아우터</div>${[...L.W].map(row).join('') || '<p class="small muted" style="margin:0">아우터 품번 없음</p>'}
+      </div></article>`).join('')}
+    <section class="card soft stack" style="gap:6px">
+      <b class="small">읽는 법</b>
+      <p class="small" style="margin:0">· 나머지 아우터 = 같은 엑셀에 있는 아우터 중 이번 착장에 없는 품번 ${others.length}개. 계절 효과를 빼고 보기 위한 비교 기준이에요.</p>
+      ${missing.length?`<p class="small" style="margin:0;color:var(--amber)">· 판매 엑셀에 없는 착장 아우터 ${missing.length}개(${missing.join(', ')})는 계산에서 빠졌어요. 가디건 품목까지 포함해 내려받으면 함께 분석돼요.</p>`:''}
+      <p class="small muted" style="margin:0">· 매출은 엑셀의 기간 매출(천원 단위)을 만원으로 바꿔 표시해요. 파일은 이 기기에서만 읽어요.</p>
+    </section>`;
+}
 function vSales(){
   const wkOpts = sel => Object.keys(MANUALS).sort().map(k=>`<option value="${k}" ${sel===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
+  if(S.salesMode==='outer') return `<div class="seg" role="group" aria-label="분석 방식">${[['outer','착장 아우터'],['cmp','두 주 비교'],['one','한 기간만']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${S.salesMode===k}">${l}</button>`).join('')}</div>` + vOuter();
   const cmpMode = S.salesMode==='cmp';
   const head = `<section class="card stack" style="gap:12px">
       <h3>공지 상품 판매 분석</h3>
-      <div class="seg" role="group" aria-label="분석 방식">${[['cmp','두 주 비교'],['one','한 기간만']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${S.salesMode===k}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="분석 방식">${[['outer','착장 아우터'],['cmp','두 주 비교'],['one','한 기간만']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${S.salesMode===k}">${l}</button>`).join('')}</div>
       <p class="small muted" style="margin:0">${cmpMode?'지난주와 이번 주 제품별 판매분석 엑셀을 올리면, 이번 주 매뉴얼에 공지한 상품의 매출이 지난주보다 얼마나 변했는지 비교합니다.':'판매분석 엑셀 하나로 공지 상품이 그 기간 매출에서 차지한 비중을 봅니다.'} 파일은 이 기기 안에서만 읽고 어디에도 올리지 않습니다.</p>
       ${cmpMode?`<div class="stack" style="gap:8px"><span class="f">기준 주 (비교 대상)</span>
         <select class="input" id="baseWeek" aria-label="기준 주 매뉴얼">${wkOpts(S.baseWeek)}</select>${fileBtn('base', S.salesBase, '기준 주 판매 엑셀 올리기')}</div>`:''}
@@ -1584,9 +1658,10 @@ const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 const monthTitle = m => `${+m}월`;
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-cp],[data-rm],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-oweek],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   const d = el.dataset;
+  if(d.oweek){ const w=d.oweek, o=S.outerWeeks; S.outerWeeks = o.includes(w) ? o.filter(x=>x!==w) : [...o,w]; if(!S.outerWeeks.length) S.outerWeeks=[w]; return render(); }
   if(d.smode){ S.salesMode=d.smode; return render(); }
   if(d.fslide){ const [wk,i]=d.fslide.split('|'); S.viewer={week:wk, t:typeOf(S.store), i:+i}; return render(); }
   if(d.mweek){ S.manualWeek=d.mweek; window.scrollTo(0,0); return render(); }
