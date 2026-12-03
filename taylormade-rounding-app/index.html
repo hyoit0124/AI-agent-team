@@ -365,7 +365,15 @@ const WEEKS = [
 ].map(([key,label,mon])=>({key,label,mon}));
 const W = k => WEEKS.find(w=>w.key===k);
 const monthWeeks = m => WEEKS.filter(w=>w.key.startsWith(m+'-'));
-const CUR = '12-1';
+// 이후 주차 자동 생성 (월요일이 속한 달 기준 N주차)
+(function(){ let d = Date.parse('2026-12-28T00:00:00+09:00'); const end = Date.parse('2027-09-30T00:00:00+09:00'); const cnt = {};
+  while(d < end){ const k = new Date(d+9*3600e3), mo = k.getUTCMonth()+1, iso = k.toISOString().slice(0,10); const prevSame = WEEKS.filter(w=>+w.key.split('-')[0]===mo && w.mon.slice(0,4)===iso.slice(0,4)).length; const n = prevSame+1;
+    if(!WEEKS.some(w=>w.mon===iso)) WEEKS.push({key:`${mo}-${n}`, label:`${mo}월 ${n}주차`, mon:iso}); d += 7*864e5; } })();
+// Firebase 콘솔 설정(데이터베이스·저장소·로그인·보안 규칙)이 끝나면 FB_ON을 true로 바꿉니다. 그 전에는 ?live=1 로만 시험.
+const FB_ON = false;
+const DEMO = /[?&]demo=1/.test(location.search);
+const LIVE = !DEMO && (FB_ON || /[?&]live=1/.test(location.search));
+let CUR = '12-1';
 const DAYMS = 864e5;
 const addDays = (iso,n) => new Date(Date.parse(iso+'T00:00:00+09:00') + n*DAYMS);
 const md = d => `${d.getMonth()+1}/${d.getDate()}`;
@@ -464,6 +472,9 @@ const MANUALS = {
 };
 const manualOf = (week,t) => (MANUALS[week]||MANUALS['11-3'])[t];
 const itemsOf = (week,t) => manualOf(week,t).items;
+// 이번 주 = 매뉴얼이 등록된 주차 중 오늘 기준 가장 최근
+if(LIVE){ const today = new Date(Date.now()+9*3600e3).toISOString().slice(0,10); CUR = Object.keys(MANUALS).filter(k=>W(k).mon<=today).sort((a,b)=>W(a).mon.localeCompare(W(b).mon)).pop() || CUR; }
+const LIVE_START = '12-1';
 const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>MANUALS[week][t].items.flatMap(it=>[...(it.codes||[]), ...Object.values(it.alt||{})])))];
 
 // ---- 상품 정보 (26 FALL·WINTER 상품설명서) ----
@@ -485,7 +496,7 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch
 const subs = {};
 const NAMES = ['김지은','박서연','이민호','최유진','정하늘','강다은','윤서준','한소희'];
 const at = (wk, r, maxDay) => { const d = addDays(W(wk).mon, Math.floor(r()*(maxDay+1))); d.setHours(10+Math.floor(r()*10), Math.floor(r()*60)); return d; };
-(function seed(){
+if(DEMO) (function seed(){
   for(const s of STORES){
     const r = rnd(hash(s.name));
     for(const w of [...monthWeeks('10'), ...monthWeeks('11')]){
@@ -500,13 +511,13 @@ const at = (wk, r, maxDay) => { const d = addDays(W(wk).mon, Math.floor(r()*(max
 })();
 
 for(const [k,x] of Object.entries(subs)){ x.photos=[]; x.photoBlobs=[]; if(x.sample) x.nSample = 6 + hash(k)%4; }
-const photoList = x => x.photos && x.photos.length ? x.photos.map((u,i)=>({url:u, blob:x.photoBlobs ? x.photoBlobs[i] : null})) : (x.sample ? Array.from({length:x.nSample||6}, ()=>({url:null, blob:null})) : []);
+const photoList = x => x.paths && x.paths.length ? x.paths.map((p,i)=>({path:p, url:x.photos[i]||null, blob:x.photoBlobs[i]||null})) : x.photos && x.photos.length ? x.photos.map((u,i)=>({url:u, blob:x.photoBlobs ? x.photoBlobs[i] : null})) : (x.sample ? Array.from({length:x.nSample||6}, ()=>({url:null, blob:null})) : []);
 const MAXPH = 30;
 
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
-  loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:'12-1', scrollTo:null, popStamp:false, viewer:null,
+  loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:CUR, codes:{}, loginErr:'', loginBusy:false, scrollTo:null, popStamp:false, viewer:null,
   notices:[
     {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
@@ -521,7 +532,7 @@ const S = {
   contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{}, msgs:{}, seen:{},
   aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', true), aiBusy:false, aiProg:'', aiErr:'', toast:null
 };
-const sub = (name, wk=CUR) => subs[wk+'|'+name];
+const sub = (name, wk=CUR) => subs[wk+'|'+name] || (subs[wk+'|'+name] = {status:'none', photos:[], photoBlobs:[], paths:[], verdict:{}, check:{}});
 const typeOf = name => STORES.find(s=>s.name===name).type;
 
 // 파일 저장: 브라우저 기본 다운로드
@@ -544,6 +555,160 @@ const I = {
   folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg>'
 };
+
+// ---- Firebase 연결 (실시간 공용 저장소) ----
+// 설정값은 공개되어도 되는 주소 정보입니다. 접근 권한은 Firebase 보안 규칙(firestore.rules, storage.rules)이 막습니다.
+const FB_CONFIG = {
+  apiKey: "AIzaSyDODwIKfHJvbnJHH3hkl51hjrYSCtaJz4U",
+  authDomain: "taylormade-store.firebaseapp.com",
+  projectId: "taylormade-store",
+  storageBucket: "taylormade-store.firebasestorage.app",
+  messagingSenderId: "862375468949",
+  appId: "1:862375468949:web:76676fa9eeba55c9caa09c"
+};
+const FBV = '11.10.0';
+const FB = { ready:null };
+const subId = (wk, name) => `${wk}__${name}`;
+const toDate = v => v && typeof v.toDate==='function' ? v.toDate() : v instanceof Date ? v : v ? new Date(v) : null;
+function fbLoad(){
+  if(FB.ready) return FB.ready;
+  return FB.ready = (async()=>{
+    const base = `https://www.gstatic.com/firebasejs/${FBV}/`;
+    const [ap, au, fs, sg] = await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js','firebase-storage.js'].map(f=>import(base+f)));
+    FB.au=au; FB.fs=fs; FB.sg=sg;
+    FB.app = ap.initializeApp(FB_CONFIG);
+    FB.auth = au.getAuth(FB.app);
+    FB.db = fs.initializeFirestore(FB.app, {ignoreUndefinedProperties:true});
+    FB.st = sg.getStorage(FB.app);
+    await new Promise(r=>{ const off = au.onAuthStateChanged(FB.auth, ()=>{ off(); r(); }); });
+    return FB;
+  })().catch(e=>{ FB.ready=null; throw e; });
+}
+function fbErr(e){
+  const c = (e && (e.code||e.message)) || '';
+  if(/permission|insufficient/i.test(c)) return '권한이 없어요. 로그인 정보를 확인해 주세요.';
+  if(/wrong-password|invalid-credential|user-not-found|invalid-email/i.test(c)) return '이메일 또는 비밀번호가 맞지 않아요.';
+  if(/network|unavailable|offline|Failed to fetch/i.test(c)) return '인터넷 연결을 확인해 주세요.';
+  if(/too-many/i.test(c)) return '시도가 많아 잠시 막혔어요. 잠시 후 다시 해 주세요.';
+  return '연결에 실패했어요. ' + c;
+}
+// 서버 문서 → 앱 데이터
+function fromDoc(d){
+  const x = {status:'none', verdict:{}, check:{}, reason:'', best:false, ...d};
+  for(const k of ['at','fixAt','okAt','aiAt']) x[k] = toDate(d[k]);
+  x.paths = d.photos || []; x.photos = []; x.photoBlobs = [];
+  return x;
+}
+function putSub(wk, name, d){
+  const old = subs[wk+'|'+name];
+  const x = fromDoc(d);
+  // 같은 사진이면 이미 받아 둔 주소·파일을 그대로 씀
+  if(old && old.paths && JSON.stringify(old.paths)===JSON.stringify(x.paths)){ x.photos = old.photos; x.photoBlobs = old.photoBlobs; }
+  subs[wk+'|'+name] = x;
+  return x;
+}
+async function saveSub(name, fields, wk=CUR, replace=false){
+  if(!LIVE) return;
+  const {doc, setDoc, updateDoc} = FB.fs;
+  const st = STORES.find(s=>s.name===name), r = doc(FB.db,'subs',subId(wk,name));
+  const base = {week:wk, store:name, type:st.type};
+  if(replace) return setDoc(r, {...base, ...fields});
+  // updateDoc는 필드 단위로 통째 교체 (verdict·check 같은 묶음도 그대로 반영)
+  try{ await updateDoc(r, fields); }catch(e){ if(/not-found|No document/i.test(e.code||e.message||'')) await setDoc(r, {...base, ...fields}, {merge:true}); else throw e; }
+}
+function persist(name, fields, wk=CUR){
+  if(!LIVE) return;
+  saveSub(name, fields, wk).catch(e=>toast('서버 저장 실패: '+fbErr(e)));
+}
+async function resolveUrls(x){
+  if(!LIVE || !x || !x.paths || !x.paths.length || (x.photos.length===x.paths.length && x.photos.every(Boolean))) return;
+  const {ref, getDownloadURL} = FB.sg;
+  x.photos = await Promise.all(x.paths.map(p=>getDownloadURL(ref(FB.st,p)).catch(()=>null)));
+}
+async function ensureBlobs(list){
+  if(!LIVE) return;
+  const need = list.filter(x=>x && x.paths && x.paths.length);
+  let done = 0;
+  for(const x of need){
+    await resolveUrls(x);
+    for(const [i,u] of x.photos.entries()){
+      if(x.photoBlobs[i] || !u) continue;
+      try{ x.photoBlobs[i] = await (await fetch(u)).blob(); }catch(e){ throw new Error('사진을 내려받지 못했어요 (저장소 CORS 설정 필요)'); }
+    }
+    if(++done % 10 === 0) toast(`사진 받는 중… ${done}/${need.length}곳`);
+  }
+}
+// 매장 로그인: 익명 로그인 + 매장 코드 확인(보안 규칙이 코드 일치 여부를 검사)
+async function fbStoreLogin(store, code, account){
+  await fbLoad();
+  const {signInAnonymously} = FB.au, {doc, setDoc, serverTimestamp} = FB.fs;
+  if(!FB.auth.currentUser || !FB.auth.currentUser.isAnonymous) await signInAnonymously(FB.auth);
+  await setDoc(doc(FB.db,'sessions',FB.auth.currentUser.uid), {store, code, account, at:serverTimestamp()});
+  lsSet('rounding.session', {store, account});
+}
+async function fbAdminLogin(email, pw){
+  await fbLoad();
+  await FB.au.signInWithEmailAndPassword(FB.auth, email, pw);
+}
+async function fbLogout(){
+  (FB.unsub||[]).forEach(f=>{ try{f()}catch(e){} }); FB.unsub=[];
+  lsSet('rounding.session', null);
+  if(FB.auth && FB.auth.currentUser){ try{ await FB.au.signOut(FB.auth); }catch(e){} }
+}
+const recentWeeks = n => WEEKS.filter(w=>w.mon<=W(CUR).mon).slice(-n).reverse();
+async function fbLoadStore(name){
+  const {doc, getDoc, onSnapshot, collection, query, where} = FB.fs;
+  for(const w of recentWeeks(9)){
+    const snap = await getDoc(doc(FB.db,'subs',subId(w.key,name)));
+    if(snap.exists()) putSub(w.key, name, snap.data());
+  }
+  FB.unsub = [
+    onSnapshot(doc(FB.db,'subs',subId(CUR,name)), snap=>{ if(snap.exists()){ putSub(CUR,name,snap.data()); render(); } }, ()=>{}),
+    onSnapshot(query(collection(FB.db,'msgs'), where('store','==',name)), qs=>{ S.msgs[name] = qs.docs.map(d=>{const m=d.data(); return {...m, at:toDate(m.at)};}).filter(m=>m.at); render(); }, ()=>{})
+  ];
+}
+async function fbLoadAdmin(){
+  const {collection, getDocs, onSnapshot, query, where} = FB.fs;
+  const qs = await getDocs(collection(FB.db,'subs'));
+  qs.forEach(d=>{ const v=d.data(); if(v.week && v.store) putSub(v.week, v.store, v); });
+  const cs = await getDocs(collection(FB.db,'codes'));
+  S.codes = {}; cs.forEach(d=>{ S.codes[d.id] = d.data().code; });
+  FB.unsub = [ onSnapshot(query(collection(FB.db,'subs'), where('week','==',CUR)), q=>{ q.docChanges().forEach(ch=>{ const v=ch.doc.data(); putSub(v.week, v.store, v); }); render(); }, ()=>{}) ];
+}
+async function fbSubmit(name, draft, memo, by){
+  const {ref, uploadBytes} = FB.sg, {serverTimestamp} = FB.fs;
+  const ts = Date.now(), paths = [];
+  for(const [i,p] of draft.entries()){
+    const path = `photos/${CUR}/${name}/${ts}_${String(i+1).padStart(2,'0')}.jpg`;
+    await uploadBytes(ref(FB.st,path), p.blob, {contentType:'image/jpeg'});
+    paths.push(path);
+    S.toast = `사진 올리는 중… ${i+1}/${draft.length}`; render();
+  }
+  await saveSub(name, {status:'wait', at:serverTimestamp(), by, memo, photos:paths, verdict:{}, check:{}, reason:'', best:false}, CUR, true);
+  return paths;
+}
+async function fbAddMsg(name, text){
+  if(!LIVE) return;
+  const {collection, addDoc, serverTimestamp} = FB.fs;
+  await addDoc(collection(FB.db,'msgs'), {store:name, week:CUR, text, at:serverTimestamp()}).catch(e=>toast('메시지 기록 실패: '+fbErr(e)));
+}
+async function fbDeletePhotos(rows){
+  const {ref, deleteObject} = FB.sg;
+  let n = 0;
+  for(const {w,s,x} of rows){
+    for(const p of (x.paths||[])){ try{ await deleteObject(ref(FB.st,p)); n++; }catch(e){} }
+    if(x.paths && x.paths.length) await saveSub(s.name, {photos:[]}, w.key);
+  }
+  return n;
+}
+const newCode = () => String(Math.floor(100000 + Math.random()*900000));
+async function fbMakeCodes(all){
+  const {doc, writeBatch} = FB.fs;
+  const b = writeBatch(FB.db); let n = 0;
+  for(const s of STORES){ if(!all && S.codes[s.name]) continue; const c = newCode(); b.set(doc(FB.db,'codes',s.name), {code:c}); S.codes[s.name]=c; n++; }
+  if(n) await b.commit();
+  return n;
+}
 
 // ---- 화면 ----
 const MEMO_FIELDS = [
@@ -575,7 +740,7 @@ function render(){
       ${admin ? '' : `<span class="chip">${TYPE[typeOf(S.store)]} · ${esc(S.account)}</span>`}
       <button class="linkbtn" data-act="logout">로그아웃</button>
     </div></header>
-    <main class="wrap">${body}<p class="banner">시범 버전 · 다른 매장 상태와 사진은 예시 데이터</p></main>
+    <main class="wrap">${body}<p class="banner">${LIVE?'실시간 연결됨 · 테일러메이드 매장 관리':'시범 버전 · 다른 매장 상태와 사진은 예시 데이터'}</p></main>
     <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span>${unread&&k==='feed'?`<i class="badge num" aria-label="새 피드백 ${unread}개">${unread}</i>`:''}</button>`).join('')}</div></nav>
     ${S.detail ? vDetail() : ''}
     ${S.cmp ? vCompare() : ''}
@@ -621,13 +786,13 @@ function vLogin(){
         <div id="storeResults">${storeResults()}</div>
       </div>
       <div class="seg" role="group" aria-label="계정">${['매니저','직원'].map(a=>`<button data-acct="${a}" aria-pressed="${S.account===a}">${a} 계정</button>`).join('')}</div>
-      <label class="f" for="loginCode">로그인 코드 (6자리)<input class="input num" id="loginCode" inputmode="numeric" value="482915" maxlength="6"></label>
+      <label class="f" for="loginCode">로그인 코드 (6자리)<input class="input num" id="loginCode" inputmode="numeric" autocomplete="one-time-code" value="${LIVE?'':'482915'}" maxlength="6" placeholder="본사에서 받은 6자리"></label>
     </div>` : `<div class="stack" style="gap:14px">
-      <label class="f" for="adminId">관리자 아이디<input class="input" id="adminId" value="vmd.hyo"></label>
-      <label class="f" for="adminPw">비밀번호<input class="input" id="adminPw" type="password" value="demo1234"></label>
+      <label class="f" for="adminId">관리자 이메일<input class="input" id="adminId" type="email" autocomplete="username" value="${LIVE?esc(S.adminEmail||lsGet('rounding.admin','')):'vmd.hyo'}"></label>
+      <label class="f" for="adminPw">비밀번호<input class="input" id="adminPw" type="password" autocomplete="current-password" value="${LIVE?'':'demo1234'}"></label>
     </div>`}
-    <button class="btn" data-act="login" ${mode==='store'&&!pst?'disabled':''}>${mode==='store'&&!pst?'매장을 먼저 골라 주세요':'시작하기'}</button>
-    <p class="banner">시범 버전에서는 입력값 확인 없이 바로 들어갑니다</p>
+    <button class="btn" data-act="login" ${(mode==='store'&&!pst)||S.loginBusy?'disabled':''}>${S.loginBusy?'확인하는 중…':mode==='store'&&!pst?'매장을 먼저 골라 주세요':'시작하기'}</button>
+    ${S.loginErr?`<p class="small" style="margin:0;color:var(--red);text-align:center">${esc(S.loginErr)}</p>`:''}<p class="banner">${LIVE?'로그인 코드는 본사(VMD)에서 매장별로 안내해 드려요':'시범 버전에서는 입력값 확인 없이 바로 들어갑니다'}</p>
   </div>`;
 }
 
@@ -644,7 +809,7 @@ function fixBox(s, withBtn){
 const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
 function feedOf(name){
   const out = [];
-  for(const w of [W(CUR), ...monthWeeks('11').slice().reverse()]){
+  for(const w of recentWeeks(9)){
     const x = subs[w.key+'|'+name]; if(!x) continue;
     const t = typeOf(name);
     if(x.status==='fix') out.push({kind:'fix', w, at:x.fixAt||x.at, text:x.reason||'관리자가 보완을 요청했어요.', items: Object.entries(x.verdict||{}).filter(([,v])=>v==='fix').map(([i])=>({it:itemsOf(w.key,t)[+i], src:manualOf(w.key,t).src(itemsOf(w.key,t)[+i]?.slide||1)})).filter(z=>z.it)});
@@ -691,7 +856,7 @@ function vHome(){
       <div class="row between"><h3>이번 주 연출 ${its.length}가지</h3><span class="small muted">누르면 설명으로 이동</span></div>
       <div class="igrid">${its.map((it,i)=>`<button class="icard" data-mitem="${i}"><span class="ii"><img src="${m.src(it.slide)}" alt="" loading="lazy"><span class="n num">${i+1}</span>${it.req?'':'<em>선택</em>'}</span><b>${esc(it.n)}</b></button>`).join('')}</div>
     </section>
-    <section class="card row between"><div><span class="eyebrow">12월 스탬프</span><div class="num" style="font-weight:700;font-size:22px">${stampCount(S.store,monthWeeks('12'))} / 4</div></div><button class="btn sm line" data-tab="mine">스탬프판</button></section>`;
+    <section class="card row between"><div><span class="eyebrow">${+CUR.split('-')[0]}월 스탬프</span><div class="num" style="font-weight:700;font-size:22px">${stampCount(S.store,monthWeeks(CUR.split('-')[0]))} / 4</div></div><button class="btn sm line" data-tab="mine">스탬프판</button></section>`;
 }
 
 function vManual(){
@@ -739,11 +904,11 @@ function vUpload(){
 
 function stampCount(name, weeks){ return weeks.filter(w=>subs[w.key+'|'+name]?.status==='ok').length; }
 function vMine(){
-  const hist = [W(CUR), ...monthWeeks('11').slice().reverse()].map(w=>({w, s:subs[w.key+'|'+S.store]}));
+  const hist = recentWeeks(6).filter(w=>LIVE?w.mon>=W(LIVE_START).mon:true).map(w=>({w, s:sub(S.store, w.key)}));
   const myAwards = S.awards.filter(a=>a.store===S.store);
   return `<section class="card stack" style="gap:14px">
-      <div class="row between"><h3>12월 스탬프판</h3><span class="small muted">4개 모으면 포상 후보</span></div>
-      <div class="stamps">${monthWeeks('12').map((w,i)=>{const on=subs[w.key+'|'+S.store]?.status==='ok';return `<div class="stamp ${on?'on':''} ${on&&S.popStamp&&w.key===CUR?'pop':''}">${on?I.check:''}<span>${i+1}주</span></div>`}).join('')}</div>
+      <div class="row between"><h3>${+CUR.split('-')[0]}월 스탬프판</h3><span class="small muted">4개 모으면 포상 후보</span></div>
+      <div class="stamps">${monthWeeks(CUR.split('-')[0]).map((w,i)=>{const on=subs[w.key+'|'+S.store]?.status==='ok';return `<div class="stamp ${on?'on':''} ${on&&S.popStamp&&w.key===CUR?'pop':''}">${on?I.check:''}<span>${i+1}주</span></div>`}).join('')}</div>
     </section>
     <section class="card"><h3 style="margin:0 0 6px">포상 이력</h3>
       ${myAwards.length ? myAwards.map(a=>`<div class="row between small" style="padding:6px 0"><span>${a.month}월 우수 매장</span><b>${esc(a.gift)}</b></div>`).join('') : '<p class="small muted" style="margin:0">아직 포상 이력이 없어요. 한 달 공지를 모두 금요일까지 올리면 포상 후보가 됩니다.</p>'}
@@ -764,7 +929,7 @@ function countsFor(t, wk=CUR){
 const aiBadge = x => !x.aiResult ? '' : x.aiResult==='ok' ? `<span class="aib ok">${x.autoApproved?'AI 자동 승인':'AI 일치'}</span>` : x.aiResult==='issue' ? '<span class="aib issue">AI 다른 부분</span>' : x.aiResult==='error' ? '<span class="aib">AI 실패</span>' : '<span class="aib">AI 판단 어려움</span>';
 function vAiCard(){
   const pend = STORES.filter(s=>s.type===S.atype && sub(s.name).status==='wait');
-  const real = pend.filter(s=>photoList(sub(s.name)).some(p=>p.blob));
+  const real = pend.filter(s=>photoList(sub(s.name)).some(p=>p.blob||p.path));
   return `<section class="card stack aicard" style="gap:10px">
     <div class="row between"><h3 class="row" style="gap:6px">${ico(AI_ICON,20)} AI 자동 검수</h3><span class="pill s-wait">검수 대기 ${pend.length}곳</span></div>
     <p class="small muted" style="margin:0">매뉴얼 장표와 매장 사진을 AI가 항목별로 비교해요. 모두 일치하면 자동 승인하고, 다른 부분이 있는 매장만 보완 사유 초안과 함께 남겨요.</p>
@@ -814,14 +979,14 @@ function vStatus(){
 function vDetail(){
   const name = S.detail, s = sub(name), st = STORES.find(x=>x.name===name), its = itemsOf(CUR, st.type);
   const [l,cl] = ST[s.status];
-  const has = s.status!=='none', photos = photoList(s), real = photos.some(p=>p.blob), memo = memoLines(s.memo);
+  const has = s.status!=='none', photos = photoList(s), real = photos.some(p=>p.blob||p.path), memo = memoLines(s.memo);
   return `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-label="${esc(name)} 상세" data-stop>
     <div class="grab"></div>
     <div class="row between"><div><h2 style="margin:0">${esc(name)}</h2><span class="small muted">${TYPE[st.type]} · ${esc(st.region)} · <span class="num">${esc(st.tel)}</span></span></div><span class="pill ${cl}">${l}</span></div>
     ${has ? `<p class="small muted" style="margin:0">${W(CUR).label} · ${stamp(s.at)} · ${esc(s.by)} · 사진 ${photos.length}장</p>
     ${s.aiResult?`<div class="aires ${s.aiResult}">${ico(AI_ICON,18)}<div><b>${s.aiResult==='ok'?(s.autoApproved?'AI 검수: 모두 일치 → 자동 승인':'AI 검수: 모두 일치'):s.aiResult==='issue'?'AI 검수: 다른 부분이 있어요':s.aiResult==='error'?'AI 검수에 실패했어요':'AI 검수: 판단이 어려운 항목이 있어요'}</b>${s.aiSummary?`<span>${esc(s.aiSummary)}</span>`:''}</div></div>`:''}
     ${memo.length?`<div class="memobox">${memo.map(([k,v])=>`<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`:''}
-    <div class="pgrid">${photos.map((p,k)=>p.url?`<button class="pg" data-cmp="0" data-p="${k}" aria-label="매장 사진 ${k+1}"><img src="${p.url}" alt=""></button>`:`<div class="pg sample">예시 ${k+1}</div>`).join('')}</div>
+    <div class="pgrid">${photos.map((p,k)=>p.url?`<button class="pg" data-cmp="0" data-p="${k}" aria-label="매장 사진 ${k+1}"><img src="${p.url}" alt=""></button>`:`<div class="pg sample">${p.path?'불러오는 중':'예시 '+(k+1)}</div>`).join('')}</div>
     <div class="row between"><h3>가이드 항목별 비교</h3>${S.aiKey&&real?`<button class="btn sm line" data-act="aione" ${S.aiBusy?'disabled':''}>${ico(AI_ICON,16)} AI로 검수</button>`:''}</div>
     <div class="list">${its.map((it,i)=>{const v=s.verdict[i];const diffs=Object.entries(s.check[i]||{}).filter(([k,x])=>!k.startsWith('note:')&&x==='diff').length;return `<div class="crow">
       <div class="nm"><b>${esc(it.n)}</b><span>장표 ${it.slide}${it.codes?` · 품번 ${it.codes.length}개`:''}${v?` · <b style="color:var(${v==='ok'?'--green':'--amber'})">${v==='ok'?'가이드와 같음':diffs?`다른 부분 ${diffs}개`:'다름'}</b>`:''}</span></div>
@@ -912,6 +1077,7 @@ async function shrinkB64(src, max=1100){
 const AI_MAX_PHOTOS = 10;
 async function aiReviewStore(name){
   const st = STORES.find(x=>x.name===name), s = sub(name), m = manualOf(CUR, st.type), its = m.items;
+  await ensureBlobs([s]);
   const photos = photoList(s).filter(p=>p.blob).slice(0, AI_MAX_PHOTOS);
   if(!photos.length) return 'skip';
   const content = [];
@@ -955,9 +1121,11 @@ JSON만 답하세요:
   }
   s.aiSummary = out.summary || '';
   s.aiAt = new Date();
+  const save = () => persist(name, {aiResult:s.aiResult, aiSummary:s.aiSummary, aiAt:s.aiAt, verdict:s.verdict, check:s.check, reason:s.reason||'', ...(s.autoApproved?{status:'ok', autoApproved:true, okAt:s.okAt}:{})});
   if(bad){ s.aiResult='issue'; s.reason = lines.join('\n'); }
   else if(unclear){ s.aiResult='unclear'; }
   else { s.aiResult='ok'; if(S.autoOk){ s.status='ok'; s.autoApproved=true; s.okAt=new Date(); if(name===S.store) S.popStamp=true; } }
+  save();
   return s.aiResult;
 }
 async function aiRun(names){
@@ -1012,10 +1180,20 @@ async function kakaoShare(text){
 }
 
 // ---- 공지 ----
+function vCodes(){
+  if(!LIVE) return '';
+  const n = Object.keys(S.codes).length;
+  return `<section class="card stack" style="gap:10px">
+    <div class="row between"><h3>매장 로그인 코드</h3><span class="pill ${n>=STORES.length?'s-ok':'s-none'}">${n} / ${STORES.length}곳</span></div>
+    <p class="small muted" style="margin:0">매장마다 6자리 코드가 있어야 매니저가 로그인할 수 있어요. 코드는 서버에만 저장되고 관리자만 볼 수 있어요.</p>
+    <div class="row"><button class="btn sm" style="flex:1" data-act="mkcodes">${n?'없는 매장 코드 만들기':'100개 매장 코드 만들기'}</button><button class="btn sm line" style="flex:1" data-act="codesxlsx" ${n?'':'disabled'}>코드 엑셀 받기</button></div>
+    ${n?`<details><summary class="small" style="font-weight:700;cursor:pointer">코드 보기 · 매장별 다시 만들기</summary><div class="list" style="margin-top:8px">${STORES.filter(s=>S.codes[s.name]).map(s=>`<div class="crow"><div class="nm"><b>${esc(s.name)}</b><span class="num">${S.codes[s.name]}</span></div><button class="btn sm line" data-act="recode" data-name="${esc(s.name)}">새 코드</button></div>`).join('')}</div></details>`:''}
+  </section>`;
+}
 function vNotice(){
   const f = S.nform;
   if(!f.items) f.items = itemsOf(CUR, f.type).map(x=>({...x}));
-  return `<section><h3 style="margin-bottom:8px">발행된 공지</h3><div class="list">
+  return `${vCodes()}<section><h3 style="margin-bottom:8px">발행된 공지</h3><div class="list">
       <div class="li"><div class="nm"><b>12월 2주차</b><span>매뉴얼 파일 등록 전 · 마감 ${dueLabel('12-2')}</span></div><span class="pill s-wait">등록 대기</span></div>
       ${S.notices.slice().reverse().map(n=>{const c=W(n.week)?countsFor(n.type,n.week):{all:STORES.filter(s=>s.type===n.type).length,none:STORES.filter(s=>s.type===n.type).length};return `<div class="li"><div class="nm"><b>${W(n.week)?W(n.week).label:esc(n.week)} · ${TYPE[n.type]}</b><span>${esc(n.posted)} 발행 · 마감 ${W(n.week)?dueLabel(n.week):esc(n.due)} · 장표 ${MANUALS[n.week]?MANUALS[n.week][n.type].titles.length:(n.slides||'-')}장</span></div><span class="small muted num">${c.all-c.none}/${c.all}</span></div>`}).join('')}
     </div></section>
@@ -1375,6 +1553,7 @@ async function writeDir(dir, root, files){
 }
 async function saveBundle(root, title, weeks, rows, {dir=null, what}={}){
   try{
+    if(what.photos!==false && (what.photos||what.ppt)){ toast('사진을 받는 중…'); await ensureBlobs(rows.map(r=>r.x)); }
     const files = await bundle(root, title, weeks, rows, what);
     if(dir){ toast('폴더에 저장하는 중…'); await writeDir(dir, root, files); toast(`내 컴퓨터 '${root}' 폴더에 저장했어요`); return true; }
     if(files.length===1){ const b = await files[0].make(); await dl.save({filename:files[0].path, data:b}); toast('저장했어요'); return true; }
@@ -1422,7 +1601,7 @@ document.addEventListener('click', async e=>{
   if(d.tab){ if(S.tab==='upload') saveMemoInputs(); if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
-  if(d.open){ S.detail=d.open; S.aiErr=''; return render(); }
+  if(d.open){ S.detail=d.open; S.aiErr=''; render(); if(LIVE){ const x=sub(d.open); resolveUrls(x).then(()=>render()).catch(()=>{}); } return; }
   if(d.cmp!==undefined){ const s=sub(S.detail); s.reason=document.getElementById('reason')?.value ?? s.reason; S.cmp={store:S.detail, i:+d.cmp, p:+(d.p||0)}; S.aiErr=''; return render(); }
   if(d.cp!==undefined){ S.cmp.p=+d.cp; S.aiErr=''; return render(); }
   if(d.rm!==undefined){ saveMemoInputs(); const [x]=S.draft.splice(+d.rm,1); if(x) URL.revokeObjectURL(x.url); return render(); }
@@ -1436,18 +1615,47 @@ document.addEventListener('click', async e=>{
   if(a==='fbclose' && e.target.closest('[data-stop]') && !e.target.closest('button[data-act="fbclose"]')) return;
   if(a==='shoot'||a==='album'){ saveMemoInputs(); document.getElementById(a==='shoot'?'shootIn':'albumIn').click(); return; }
   if(a==='repick'){ S.loginStore=''; render(); document.getElementById('storeQ')?.focus(); return; }
+  if(a==='mkcodes'){ try{ const n=await fbMakeCodes(false); toast(n?`${n}개 매장 코드를 만들었어요`:'모든 매장에 코드가 있어요'); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
+  if(a==='recode'){ try{ const c=newCode(); await FB.fs.setDoc(FB.fs.doc(FB.db,'codes',d.name),{code:c}); S.codes[d.name]=c; toast(`${d.name} 새 코드 ${c} · 기존 로그인은 끊겨요`); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
+  if(a==='codesxlsx'){ try{ await loadXLSX(); const rows=[['구분','매장','지역','로그인 코드'], ...STORES.map(s=>[TYPE[s.type], s.name, s.region, S.codes[s.name]||''])]; const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:22},{wch:7},{wch:12}]; XLSX.utils.book_append_sheet(wb, ws, '로그인 코드'); await dl.save({filename:'매장_로그인코드.xlsx', data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])}); toast('코드 엑셀을 저장했어요 · 외부 공유 주의'); }catch(e){ toast('저장하지 못했어요'); } return; }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
-    if((S.loginMode||'store')==='store'){ if(!S.loginStore) return; S.role='store'; S.store=S.loginStore; lsSet('rounding.store', S.store); S.tab='home'; S.manualWeek=CUR; if(!S.seen[S.store]) S.seen[S.store]=addDays(W(CUR).mon,0);
+    const mode = S.loginMode||'store';
+    if(LIVE){
+      const inCode=(document.getElementById('loginCode')?.value||'').trim(), inEm=(document.getElementById('adminId')?.value||'').trim(), inPw=document.getElementById('adminPw')?.value||'';
+      if(mode==='admin') S.adminEmail=inEm;
+      S.loginErr=''; S.loginBusy=true; render();
+      try{
+        if(mode==='store'){
+          if(!S.loginStore){ S.loginBusy=false; return render(); }
+          const code=inCode; if(!/^\d{6}$/.test(code)) throw {message:'로그인 코드 6자리를 입력해 주세요.'};
+          try{ await fbStoreLogin(S.loginStore, code, S.account); }catch(e){ throw {message: /permission/i.test(e.code||e.message||'') ? '로그인 코드가 맞지 않아요. 본사에 확인해 주세요.' : fbErr(e)}; }
+          await enterStore(S.loginStore);
+        } else {
+          const em=inEm, pw=inPw;
+          try{ await fbAdminLogin(em, pw); lsSet('rounding.admin', em); await enterAdmin(); }catch(e){ throw {message: e.message&&!e.code ? e.message : fbErr(e)}; }
+        }
+      }catch(e){ S.loginErr = e.message || '로그인에 실패했어요.'; if(FB.auth&&FB.auth.currentUser&&mode==='admin') await fbLogout(); }
+      S.loginBusy=false; window.scrollTo(0,0); return render();
+    }
+    if(mode==='store'){ if(!S.loginStore) return; S.role='store'; S.store=S.loginStore; lsSet('rounding.store', S.store); S.tab='home'; S.manualWeek=CUR; if(!S.seen[S.store]) S.seen[S.store]=addDays(W(CUR).mon,0);
       const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:[],photoBlobs:[],verdict:{},check:{}}; } S.draft=[]; S.memo={}; }
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
   }
-  if(a==='logout'){ S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
+  if(a==='logout'){ if(LIVE){ await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; } S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
     saveMemoInputs();
-    const n=S.draft.length; if(!n) return;
+    const n=S.draft.length; if(!n || S.busy) return;
+    if(LIVE){
+      S.busy=true; S.toast='사진 올리는 중…'; render();
+      try{ const paths = await fbSubmit(S.store, S.draft, {...S.memo}, S.account);
+        subs[CUR+'|'+S.store]={status:'wait', at:new Date(), by:S.account, memo:{...S.memo}, paths, photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false};
+        S.draft=[]; S.memo={}; S.busy=false; window.scrollTo(0,0); toast(`사진 ${n}장을 제출했어요. 검수 후 스탬프가 지급돼요`);
+      }catch(e){ S.busy=false; toast('제출하지 못했어요. '+fbErr(e)); }
+      return;
+    }
     subs[CUR+'|'+S.store]={status:'wait', at:new Date(), by:S.account, memo:{...S.memo},
       photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false};
     S.draft=[]; S.memo={}; window.scrollTo(0,0); toast(`사진 ${n}장을 제출했어요. 검수 후 스탬프가 지급돼요`); return;
@@ -1464,12 +1672,13 @@ document.addEventListener('click', async e=>{
       const line = `${it.n}: ` + diffs.map(k=>it.codes ? `${k}${prod(k).kind?'('+prod(k).kind+')':''}${c['note:'+k]?' '+c['note:'+k]:''}` : (c['note:'+k]||'가이드와 다름')).join(', ') + (it.codes?' 가이드와 다름':'');
       s.reason = [...rest, line].join('\n');
     } else s.reason = rest.join('\n');
+    persist(store, {verdict:s.verdict, check:s.check, reason:s.reason});
     S.cmp=null; toast(diffs.length?`다른 부분 ${diffs.length}개를 보완 사유에 넣었어요`:'가이드와 같음으로 저장했어요'); return;
   }
   if(a==='ai'){ return aiCompare(); }
   if(a==='aikeysave'){ const v=document.getElementById('aikey').value.trim(); if(!v.startsWith('sk-')){ toast('sk- 로 시작하는 키를 넣어 주세요'); return; } S.aiKey=v; lsSet('rounding.aikey',v); return render(); }
   if(a==='aikeyclear'){ S.aiKey=''; lsSet('rounding.aikey',''); return render(); }
-  if(a==='aiall'){ const names = STORES.filter(s=>s.type===S.atype && sub(s.name).status==='wait' && photoList(sub(s.name)).some(p=>p.blob)).map(s=>s.name); return aiRun(names); }
+  if(a==='aiall'){ const names = STORES.filter(s=>s.type===S.atype && sub(s.name).status==='wait' && photoList(sub(s.name)).some(p=>p.blob||p.path)).map(s=>s.name); return aiRun(names); }
   if(a==='aione'){ const n=S.detail; S.detail=null; await aiRun([n]); S.detail=n; return render(); }
   if(a==='openfb'){ S.fb=true; S.detail=null; return render(); }
   if(a==='fbclose'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; S.fb=false; return render(); }
@@ -1479,14 +1688,15 @@ document.addEventListener('click', async e=>{
     S.contacts=map; lsSet('rounding.contacts',map); S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg;
     toast(`연락처 ${Object.keys(map).length}곳 저장${bad?` · 매장명을 못 찾은 줄 ${bad}개`:''}`); return;
   }
-  if(a==='kakaoone'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const txt=fbText(d.name); const ok = await kakaoShare(txt); if(ok){ S.fbSent[d.name]=true; (S.msgs[d.name]||(S.msgs[d.name]=[])).push({at:new Date(), week:CUR, text:txt.replace(/\n?앱: \S+/,'')}); render(); } return; }
+  if(a==='kakaoone'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const txt=fbText(d.name); const ok = await kakaoShare(txt); if(ok){ S.fbSent[d.name]=true; const mt=txt.replace(/\n?앱: \S+/,''); (S.msgs[d.name]||(S.msgs[d.name]=[])).push({at:new Date(), week:CUR, text:mt}); fbAddMsg(d.name, mt); render(); } return; }
   if(a==='kakaoall'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const t=fbTargets();
     const text = `[테일러메이드 VM] ${W(CUR).label} 사진 업로드 안내 (마감 ${dueLabel(CUR)})\n\n` + t.map(s=>{const x=sub(s.name);return `• ${s.name} — ${x.status==='fix'?'보완 요청: '+(x.reason||'').replace(/\n/g,' / '):'미제출'}`}).join('\n') + `\n\n앱: ${APP_URL}`;
-    const now=new Date(); for(const st of t){ (S.msgs[st.name]||(S.msgs[st.name]=[])).push({at:now, week:CUR, text:fbText(st.name).replace(/\n?앱: \S+/,'')}); } return copy(text, `${t.length}곳 안내 메시지를 복사했어요. 단톡방에 붙여 넣어 주세요`); }
+    const now=new Date(); for(const st of t){ const mt=fbText(st.name).replace(/\n?앱: \S+/,''); (S.msgs[st.name]||(S.msgs[st.name]=[])).push({at:now, week:CUR, text:mt}); fbAddMsg(st.name, mt); } return copy(text, `${t.length}곳 안내 메시지를 복사했어요. 단톡방에 붙여 넣어 주세요`); }
   if(a==='approve'||a==='fix'){
     const s=sub(S.detail); s.reason=document.getElementById('reason')?.value||''; s.best=document.getElementById('best')?.checked||false;
     if(a==='fix' && !s.reason.trim()){ toast('보완 사유를 한 줄 적어 주세요'); return; }
     s.status = a==='approve'?'ok':'fix'; if(a==='fix') s.fixAt=new Date(); else { s.okAt=new Date(); s.okNote=s.reason.trim(); s.reason=''; } const n=S.detail; S.detail=null;
+    persist(n, a==='approve' ? {status:'ok', okAt:s.okAt, okNote:s.okNote, reason:'', best:s.best} : {status:'fix', fixAt:s.fixAt, reason:s.reason, best:s.best});
     if(a==='approve' && n===S.store) S.popStamp=true;
     toast(a==='approve'?`${n} 승인 · 매장 피드백 탭에 보여요`:`${n}에 보완 요청을 보냈어요 · 매장 홈과 피드백 탭에 보여요`); return;
   }
@@ -1509,6 +1719,7 @@ document.addEventListener('click', async e=>{
   if(a==='award'){ const m=S.awardMonth; S.gift=document.getElementById('gift').value; Object.entries(S.picks).filter(([,v])=>v).forEach(([store])=>S.awards.push({store,month:m,gift:S.gift})); const n=Object.values(S.picks).filter(Boolean).length; S.picks={}; toast(`${n}곳을 ${m}월 우수 매장으로 선정했어요`); return; }
   if(a==='askDel'){ S.confirmDel=S.saveMonth; return render(); }
   if(a==='cancelDel'){ S.confirmDel=false; return render(); }
+  if(a==='doDel' && LIVE){ const m=S.saveMonth; S.confirmDel=false; toast('서버에서 사진을 지우는 중…'); try{ const n=await fbDeletePhotos(monthRows(m)); for(const r of monthRows(m)){ r.x.paths=[]; r.x.photos=[]; r.x.photoBlobs=[]; } S.deletedM[m]=true; toast(`${+m}월 사진 ${n}장을 서버에서 삭제했어요`); }catch(e){ toast('삭제 실패: '+fbErr(e)); } return; }
   if(a==='doDel'){ const m=S.saveMonth; for(const w of monthWeeks(m)) for(const s of STORES){ const x=subs[w.key+'|'+s.name]; if(x){ x.photos=[]; x.photoBlobs=[]; x.sample=false; } }
     S.confirmDel=false; S.deletedM[m]=true; toast(`${+m}월 사진을 삭제했어요`); return; }
 });
@@ -1544,7 +1755,28 @@ document.addEventListener('input', e=>{
   if(e.target.id==='storeQ'){ S.storeQ=e.target.value; document.getElementById('storeResults').innerHTML=storeResults(); return; }
   if(e.target.id==='q'){ S.q=e.target.value.trim(); const el=document.getElementById('statusList'); if(el) el.outerHTML=statusList(); }
 });
+async function enterStore(name){
+  S.role='store'; S.store=name; lsSet('rounding.store', name); S.tab='home'; S.manualWeek=CUR; if(!S.seen[name]) S.seen[name]=addDays(W(CUR).mon,0); S.draft=[]; S.memo={};
+  await fbLoadStore(name);
+}
+async function enterAdmin(){
+  await fbLoadAdmin();
+  for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
+  S.role='admin'; S.atab='status';
+}
+async function bootLive(){
+  const sess = lsGet('rounding.session', null);
+  try{
+    await fbLoad();
+    const u = FB.auth.currentUser; if(!u) return;
+    if(u.isAnonymous && sess){
+      const snap = await FB.fs.getDoc(FB.fs.doc(FB.db,'sessions',u.uid));
+      if(snap.exists() && snap.data().store===sess.store){ S.account=snap.data().account||S.account; S.loginStore=sess.store; await enterStore(sess.store); render(); }
+    } else if(!u.isAnonymous){ await enterAdmin(); render(); }
+  }catch(e){ console.warn('자동 로그인 실패', e); }
+}
 render();
+if(LIVE) bootLive();
 
 </script>
 <script>

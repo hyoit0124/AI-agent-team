@@ -109,3 +109,11 @@ catalog.json          상품설명서 품번·정가·셀링 포인트
 
 - 첫 화면에서 매장명 일부로 검색해 내 매장 선택 (예: "잠실" → 롯데잠실), 마지막으로 들어간 매장은 다음에 자동 선택
 - 한글 입력 중 검색창이 끊기지 않도록 매장·관리자 검색 모두 결과 영역만 갱신
+
+## Firebase 연결 (2026-12-03 · 준비 완료, 콘솔 설정 후 켜기)
+
+- 코드: `index.html`의 Firebase 연결부(익명 로그인 + 매장 코드, 관리자 이메일 로그인, Firestore `subs`·`msgs`·`codes`·`sessions`, Storage `photos/주차/매장/`)
+- 보안 규칙: `firebase/firestore.rules`, `firebase/storage.rules` (`ADMIN_EMAIL`을 관리자 이메일로 바꿔 콘솔에 붙여 넣기)
+- 사진 내려받기(ZIP·PPT·AI 검수)용 CORS: `firebase/cors.json`
+- 켜기: 콘솔 설정이 끝나면 `FB_ON = true`. 그 전에는 `?live=1`로 시험, `?demo=1`은 예시 데이터 모드
+- 연락처·판매 데이터·AI 키는 서버에 올리지 않음(관리자 기기 저장)
