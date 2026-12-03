@@ -380,6 +380,23 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 .qph.g span{position:absolute;left:0;right:0;bottom:0;background:rgba(17,24,39,.72);color:#fff;font-size:11px;font-weight:600;padding:3px 6px;text-align:left}
 .qph.g.no{outline:3px solid var(--amber);outline-offset:-3px}
 .qbtns{display:grid;grid-template-columns:1fr 1.2fr 1.4fr;gap:8px;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--line);max-width:760px;width:100%;margin:0 auto}
+
+.osum{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:6px 0}
+.osum div{display:flex;flex-direction:column;align-items:center;background:var(--surface);border-radius:12px;padding:10px}
+.osum .now{background:var(--accent-soft)} .osum .now b{color:var(--accent)}
+.osum span{font-size:12px;color:var(--muted);font-weight:600} .osum b{font-size:26px;font-weight:800}
+.osum .arrow{background:none;font-size:20px;color:var(--muted);padding:0}
+.ocard{display:grid;grid-template-columns:96px 1fr;gap:12px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--bg)}
+.ocard.miss{opacity:.65}
+.osk{width:96px;height:110px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--line)}
+.ob{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ob b.num{font-size:15px}
+.obadge{font-size:13px;font-weight:800;border-radius:8px;padding:3px 8px;white-space:nowrap}
+.obadge.up{background:var(--accent-soft);color:var(--accent)} .obadge.down{background:var(--red-soft,#FDECEC);color:var(--red)}
+.obar{display:grid;grid-template-columns:72px 1fr 44px;align-items:center;gap:6px;font-size:12px}
+.obar span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.obar i{display:block;height:14px;border-radius:4px;background:#C9CFDA;min-width:2px}
+.obar.now i{background:var(--accent)} .obar b{text-align:right;font-size:13px}
 </style>
 </head>
 <body>
@@ -1427,7 +1444,8 @@ function vOuter(){
       <div class="weekbar">${Object.keys(MANUALS).sort((a,b)=>W(a).mon.localeCompare(W(b).mon)).map(k=>`<button data-oweek="${k}" aria-pressed="${wks.includes(k)}">${W(k).label.replace('주차','주')}</button>`).join('')}</div></div>
     <div class="stack" style="gap:8px"><span class="f">직전 기간 판매 엑셀 (예: 11월 1-2주)</span>${fileBtn('base', base, '직전 기간 엑셀 올리기')}</div>
     <div class="stack" style="gap:8px"><span class="f">분석 기간 판매 엑셀 (예: 11월 3-4주)</span>${fileBtn('cur', cur, '분석 기간 엑셀 올리기')}</div>`;
-  if(!base || !cur) return `<section class="card stack" style="gap:12px">${head}</section><div class="empty-up">두 기간 엑셀을 모두 올리면 마네킹 착장의 남·녀 아우터만 골라 비교해요</div>`;
+  if(!base || !cur){ S.outerOpen=true; return `<section class="card stack" style="gap:12px">${head}</section><div class="empty-up">두 기간 엑셀을 모두 올리면 마네킹 착장의 남·녀 아우터만 골라 비교해요</div>`; }
+  S.outerOpen=false;
   const looks = outerLooks(wks);
   const feat = new Set(looks.flatMap(L=>[...L.M, ...L.W]));
   const g = (by,c,f) => by[c] ? by[c][f] : 0;
@@ -1444,30 +1462,33 @@ function vOuter(){
     if(!has(c)) return `<div class="orow miss"><div class="nm"><b class="num">${c}</b><span>${esc(k||'아우터')} · 판매 엑셀에 없는 품번</span></div><span class="small muted">데이터 없음</span></div>`;
     const v = chg(g(base.by,c,'rev'), g(cur.by,c,'rev'));
     return `<div class="orow"><div class="nm"><b class="num">${c}</b><span>${esc(k)} · ${g(base.by,c,'qty')}장 → <b>${g(cur.by,c,'qty')}장</b> · ${manwon(g(base.by,c,'rev'))} → <b>${manwon(g(cur.by,c,'rev'))}</b></span></div>${pill(v)}</div>`; };
-  const missing = [...feat].filter(c=>!has(c));
-  const diff = fch!=null && och!=null ? fch-och : null;
-  return `<section class="card stack" style="gap:12px">${head}</section>
-    <section class="hero">
-      <span class="eyebrow">${wks.map(k=>W(k).label.replace('주차','주')).join('·')} 마네킹 착장 아우터 · ${esc(base.label)} → ${esc(cur.label)}</span>
-      <div class="big num">${fch==null?'신규':chgTxt(fch)}</div>
-      <span style="font-size:14px">착장 아우터 매출 ${manwon(fb)} → ${manwon(fc)} · 같은 기간 나머지 아우터는 <b>${och==null?'-':chgTxt(och)}</b></span>
-      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
-        <div class="stat"><b class="num">${diff==null?'-':(diff>=0?'+':'')+diff.toFixed(1)+'%p'}</b><span>나머지 아우터 대비</span></div>
-        <div class="stat"><b class="num">${chgTxt(chg(men.b,men.c)??0)}</b><span>남성 착장 아우터</span></div>
-        <div class="stat"><b class="num">${chgTxt(chg(wom.b,wom.c)??0)}</b><span>여성 착장 아우터</span></div>
-      </div>
+  // 품번별 카드 (착장 순서, 남 → 여, 같은 품번은 한 번만)
+  const seen = new Map();
+  for(const L of looks) for(const sx of ['M','W']) for(const c of L[sx]){ if(!seen.has(c)) seen.set(c, {c, sx, looks:[]}); seen.get(c).looks.push(L.n.replace('주간 ','')); }
+  const cards = [...seen.values()];
+  const maxQ = Math.max(1, ...cards.map(o=>Math.max(g(base.by,o.c,'qty'), g(cur.by,o.c,'qty'))));
+  const q0 = sum(fIn, base.by,'qty'), q1 = sum(fIn, cur.by,'qty');
+  const bl = base.label.replace(/\s/g,'').replace('주차','주'), cl = cur.label.replace(/\s/g,'').replace('주차','주');
+  const card = o => { const c=o.c, k=(base.by[c]||cur.by[c]||{}).kind || prod(c).kind || '아우터', sex=o.sx==='M'?'남성':'여성';
+    const img = `<img class="osk" src="sketches/${c}.jpg" alt="${c} 도식화" onerror="this.style.visibility='hidden'">`;
+    if(!has(c)) return `<article class="ocard miss">${img}<div class="ob"><b class="num">${c}</b><span class="small muted">${sex} ${esc(k)} · ${o.looks.join('·')}</span><p class="small" style="margin:6px 0 0;color:var(--amber)">판매 엑셀에 이 품번이 없어요</p></div></article>`;
+    const a0=g(base.by,c,'qty'), a1=g(cur.by,c,'qty'), r0=g(base.by,c,'rev'), r1=g(cur.by,c,'rev'), dq=a1-a0, v=chg(r0,r1);
+    return `<article class="ocard">${img}<div class="ob">
+      <div class="row between" style="align-items:flex-start"><div><b class="num">${c}</b><div class="small muted">${sex} ${esc(k)} · ${o.looks.join('·')}</div></div><span class="obadge ${dq>=0?'up':'down'}">${dq>=0?'▲':'▼'} ${Math.abs(dq)}장</span></div>
+      <div class="obar"><span>${esc(bl)}</span><i style="width:${a0/maxQ*100}%"></i><b class="num">${a0}장</b></div>
+      <div class="obar now"><span>${esc(cl)}</span><i style="width:${a1/maxQ*100}%"></i><b class="num">${a1}장</b></div>
+      <div class="small muted">매출 ${manwon(r0)} → <b style="color:var(--ink)">${manwon(r1)}</b> (${chgTxt(v)})</div>
+    </div></article>`; };
+  return `<details class="card" ${S.outerOpen?'open':''} id="outerSet"><summary style="cursor:pointer;display:flex;flex-direction:column;gap:2px"><b>분석 설정 (눌러서 바꾸기)</b><span class="small muted">${wks.map(k=>W(k).label.replace('주차','주')).join('·')} 매뉴얼 · ${esc(bl)} vs ${esc(cl)}</span></summary><div class="stack" style="gap:12px;margin-top:12px">${head}</div></details>
+    <section class="card stack" style="gap:6px">
+      <span class="eyebrow">${wks.map(k=>W(k).label.replace('주차','주')).join('·')} 마네킹 아우터 판매</span>
+      <div class="osum"><div><span>${esc(bl)}</span><b class="num">${q0}장</b></div><div class="arrow">→</div><div class="now"><span>${esc(cl)}</span><b class="num">${q1}장</b></div></div>
+      <p style="margin:0;font-size:15px"><b style="color:var(--accent)">${q1-q0>=0?'+':''}${q1-q0}장 (${chgTxt(chg(q0,q1))})</b> 더 팔렸어요 · 매출 ${manwon(fb)} → ${manwon(fc)}</p>
+      <p class="small muted" style="margin:0">같은 기간 마네킹에 없던 아우터 ${others.length}개는 매출 ${och==null?'-':chgTxt(och)}</p>
     </section>
-    ${looks.map(L=>`<article class="mcard"><div class="olook"><img src="${L.src}" alt="" loading="lazy"><div><h3>${esc(L.n)}</h3><span class="small muted">${[...L.weeks].map(k=>W(k).label.replace('주차','주')).join('·')} 매뉴얼</span></div></div>
-      <div class="mbody">
-        <div class="osex">남성 아우터</div>${[...L.M].map(row).join('') || '<p class="small muted" style="margin:0">아우터 품번 없음</p>'}
-        <div class="osex">여성 아우터</div>${[...L.W].map(row).join('') || '<p class="small muted" style="margin:0">아우터 품번 없음</p>'}
-      </div></article>`).join('')}
-    <section class="card soft stack" style="gap:6px">
-      <b class="small">읽는 법</b>
-      <p class="small" style="margin:0">· 나머지 아우터 = 같은 엑셀에 있는 아우터 중 이번 착장에 없는 품번 ${others.length}개. 계절 효과를 빼고 보기 위한 비교 기준이에요.</p>
-      ${missing.length?`<p class="small" style="margin:0;color:var(--amber)">· 판매 엑셀에 없는 착장 아우터 ${missing.length}개(${missing.join(', ')})는 계산에서 빠졌어요. 가디건 품목까지 포함해 내려받으면 함께 분석돼요.</p>`:''}
-      <p class="small muted" style="margin:0">· 매출은 엑셀의 기간 매출(천원 단위)을 만원으로 바꿔 표시해요. 파일은 이 기기에서만 읽어요.</p>
-    </section>`;
+    <div class="stack" style="gap:10px">${cards.map(card).join('')}</div>
+    ${cards.some(o=>!has(o.c))?`<p class="small" style="margin:0;color:var(--amber)">· 데이터가 없는 품번은 판매분석을 뽑을 때 해당 품목(예: 가디건)을 포함하면 함께 나와요.</p>`:''}
+    <p class="small muted" style="margin:0">· 막대는 판매 수량(장)이에요. 파일은 이 기기에서만 읽어요.</p>`;
 }
 function vSales(){
   const wkOpts = sel => Object.keys(MANUALS).sort().map(k=>`<option value="${k}" ${sel===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
