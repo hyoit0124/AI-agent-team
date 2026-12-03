@@ -338,6 +338,11 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 .fimg{border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:#fff;display:flex;flex-direction:column;text-align:left}
 .fimg img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
 .fimg span{font-size:12px;font-weight:600;padding:6px 8px;color:var(--ink)}
+
+.picked{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:14px;padding:12px 14px}
+.picked div{display:flex;flex-direction:column}
+.picked b{font-size:17px}
+.accent-t{color:var(--accent);font-weight:700}
 </style>
 </head>
 <body>
@@ -501,7 +506,7 @@ const MAXPH = 30;
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
-  draft:[], memo:{}, manualWeek:'12-1', scrollTo:null, popStamp:false, viewer:null,
+  loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:'12-1', scrollTo:null, popStamp:false, viewer:null,
   notices:[
     {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
@@ -590,9 +595,19 @@ function vViewer(){
   </div>`;
 }
 
+const norm = x => String(x||'').replace(/\((대|직)\)/g,'').replace(/[\s()]/g,'').toLowerCase();
+function storeResults(){
+  const q = norm(S.storeQ), pick = STORES.find(x=>x.name===S.loginStore);
+  if(!q) return pick ? `<div class="picked"><div><span class="small muted">선택한 매장</span><b>${esc(pick.name)}</b><span class="small muted">${TYPE[pick.type]} · ${esc(pick.region)}</span></div><button class="linkbtn accent" data-act="repick">다시 찾기</button></div>`
+    : '<p class="small muted" style="margin:0">매장명 일부만 입력해도 찾을 수 있어요.</p>';
+  const hits = STORES.filter(x=>norm(x.name).includes(q) || norm(x.region)===q).slice(0,8);
+  return hits.length ? `<div class="list">${hits.map(x=>`<button class="li" data-pickstore="${esc(x.name)}"><div class="nm"><b>${esc(x.name)}</b><span>${TYPE[x.type]} · ${esc(x.region)}</span></div><span class="small accent-t">선택</span></button>`).join('')}</div>`
+    : '<div class="empty">찾는 매장이 없어요. 매장명을 다시 확인해 주세요.</div>';
+}
 function vLogin(){
   const mode = S.loginMode || 'store';
-  const pick = S.loginStore || '롯데잠실';
+  const pick = S.loginStore || '';
+  const pst = STORES.find(x=>x.name===pick);
   return `<div class="login">
     <div class="stack" style="gap:10px"><span class="mark big" aria-hidden="true">M</span><span class="brand">TAYLORMADE</span><h2>${APPNAME} 어플</h2><p class="muted" style="margin:0">주간 VM 매뉴얼을 보고, 매장 사진을 올려 주세요.</p></div>
     <div class="seg" role="group" aria-label="로그인 유형">
@@ -600,14 +615,18 @@ function vLogin(){
       <button data-login="admin" aria-pressed="${mode==='admin'}">관리자</button>
     </div>
     ${mode==='store' ? `<div class="stack" style="gap:14px">
-      <label class="f" for="loginStore">매장<select class="input" id="loginStore">${['A','D'].map(t=>`<optgroup label="${TYPE[t]} 공지 매장">${STORES.filter(s=>s.type===t).map(s=>`<option ${s.name===pick?'selected':''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <div class="stack" style="gap:8px">
+        <label class="f" for="storeQ">내 매장 찾기<input class="input" id="storeQ" type="search" placeholder="매장명으로 검색 (예: 잠실, 죽전, 현대)" value="${esc(S.storeQ||'')}" autocomplete="off" enterkeyhint="search"></label>
+        <input type="hidden" id="loginStore" value="${esc(pick)}">
+        <div id="storeResults">${storeResults()}</div>
+      </div>
       <div class="seg" role="group" aria-label="계정">${['매니저','직원'].map(a=>`<button data-acct="${a}" aria-pressed="${S.account===a}">${a} 계정</button>`).join('')}</div>
       <label class="f" for="loginCode">로그인 코드 (6자리)<input class="input num" id="loginCode" inputmode="numeric" value="482915" maxlength="6"></label>
     </div>` : `<div class="stack" style="gap:14px">
       <label class="f" for="adminId">관리자 아이디<input class="input" id="adminId" value="vmd.hyo"></label>
       <label class="f" for="adminPw">비밀번호<input class="input" id="adminPw" type="password" value="demo1234"></label>
     </div>`}
-    <button class="btn" data-act="login">시작하기</button>
+    <button class="btn" data-act="login" ${mode==='store'&&!pst?'disabled':''}>${mode==='store'&&!pst?'매장을 먼저 골라 주세요':'시작하기'}</button>
     <p class="banner">시범 버전에서는 입력값 확인 없이 바로 들어갑니다</p>
   </div>`;
 }
@@ -758,15 +777,18 @@ function vAiCard(){
     ${S.aiErr?`<p class="small" style="margin:0;color:var(--red)">${esc(S.aiErr)}</p>`:''}
   </section>`;
 }
-function vStatus(){
-  const c = countsFor(S.atype);
-  const rate = Math.round((c.all - c.none)/c.all*100);
+function statusList(){
   let list = STORES.filter(s=>s.type===S.atype);
   if(S.filter==='ai') list = list.filter(s=>sub(s.name).aiResult==='issue');
   else if(S.filter!=='all') list = list.filter(s=>sub(s.name).status===S.filter);
-  if(S.q) list = list.filter(s=>s.name.includes(S.q) || s.region.includes(S.q));
+  if(S.q) list = list.filter(s=>norm(s.name).includes(norm(S.q)) || s.region.includes(S.q));
   const order = {none:0,fix:1,wait:2,ok:3};
   list.sort((a,b)=>order[sub(a.name).status]-order[sub(b.name).status] || a.name.localeCompare(b.name,'ko'));
+  return `<div class="list" id="statusList">${list.length ? list.map(s=>{const x=sub(s.name);const [l,cl]=ST[x.status];return `<button class="li" data-open="${esc(s.name)}"><div class="nm"><b>${esc(s.name)} ${aiBadge(x)}</b><span>${esc(s.region)}${x.at?' · '+stamp(x.at)+' '+esc(x.by):''}</span></div><span class="pill ${cl}">${l}</span></button>`}).join('') : '<div class="empty">조건에 맞는 매장이 없어요</div>'}</div>`;
+}
+function vStatus(){
+  const c = countsFor(S.atype);
+  const rate = Math.round((c.all - c.none)/c.all*100);
   const aiIssue = STORES.filter(s=>s.type===S.atype && sub(s.name).aiResult==='issue').length;
   return `<div class="seg" role="group" aria-label="공지 구분">${['A','D'].map(t=>`<button data-atype="${t}" aria-pressed="${S.atype===t}">${TYPE[t]} · ${STORES.filter(s=>s.type===t).length}</button>`).join('')}</div>
     <section class="hero">
@@ -786,7 +808,7 @@ function vStatus(){
       ${[['all','전체',c.all],['none','미제출',c.none],['wait','검수 대기',c.wait],['ai','AI 다른 부분',aiIssue],['fix','보완 요청',c.fix],['ok','승인',c.ok]].map(([k,l,v])=>`<button data-filter="${k}" aria-pressed="${S.filter===k}">${l} <span class="num">${v}</span></button>`).join('')}
     </div>
     <input class="input" id="q" type="search" placeholder="매장명 또는 지역 검색" value="${esc(S.q)}">
-    <div class="list">${list.length ? list.map(s=>{const x=sub(s.name);const [l,cl]=ST[x.status];return `<button class="li" data-open="${esc(s.name)}"><div class="nm"><b>${esc(s.name)} ${aiBadge(x)}</b><span>${esc(s.region)}${x.at?' · '+stamp(x.at)+' '+esc(x.by):''}</span></div><span class="pill ${cl}">${l}</span></button>`}).join('') : '<div class="empty">조건에 맞는 매장이 없어요</div>'}</div>`;
+    ${statusList()}`;
 }
 
 function vDetail(){
@@ -1383,7 +1405,7 @@ const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 const monthTitle = m => `${+m}월`;
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-cp],[data-rm],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   const d = el.dataset;
   if(d.smode){ S.salesMode=d.smode; return render(); }
@@ -1394,8 +1416,9 @@ document.addEventListener('click', async e=>{
   if(d.smonth){ S.saveMonth=d.smonth; S.confirmDel=false; return render(); }
   if(d.slideAdmin){ const st=STORES.find(x=>x.name===S.cmp.store); S.viewer = {week:CUR, t:st.type, i:+d.slideAdmin}; return render(); }
   if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
+  if(d.pickstore){ S.loginStore=d.pickstore; S.storeQ=''; return render(); }
   if(d.login){ S.loginMode = d.login; return render(); }
-  if(d.acct){ S.loginStore = document.getElementById('loginStore')?.value || S.loginStore; S.account = d.acct; return render(); }
+  if(d.acct){ S.account = d.acct; return render(); }
   if(d.tab){ if(S.tab==='upload') saveMemoInputs(); if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
@@ -1412,9 +1435,10 @@ document.addEventListener('click', async e=>{
   if(a==='close' && e.target.closest('[data-stop]') && !e.target.closest('button[data-act="close"]')) return;
   if(a==='fbclose' && e.target.closest('[data-stop]') && !e.target.closest('button[data-act="fbclose"]')) return;
   if(a==='shoot'||a==='album'){ saveMemoInputs(); document.getElementById(a==='shoot'?'shootIn':'albumIn').click(); return; }
+  if(a==='repick'){ S.loginStore=''; render(); document.getElementById('storeQ')?.focus(); return; }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
-    if((S.loginMode||'store')==='store'){ S.role='store'; S.store=document.getElementById('loginStore').value; S.tab='home'; S.manualWeek=CUR; if(!S.seen[S.store]) S.seen[S.store]=addDays(W(CUR).mon,0);
+    if((S.loginMode||'store')==='store'){ if(!S.loginStore) return; S.role='store'; S.store=S.loginStore; lsSet('rounding.store', S.store); S.tab='home'; S.manualWeek=CUR; if(!S.seen[S.store]) S.seen[S.store]=addDays(W(CUR).mon,0);
       const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:[],photoBlobs:[],verdict:{},check:{}}; } S.draft=[]; S.memo={}; }
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
@@ -1517,7 +1541,8 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('input', e=>{
   if(e.target.id && e.target.id.startsWith('memo-')){ S.memo[e.target.id.slice(5)] = e.target.value; return; }
-  if(e.target.id==='q'){ S.q=e.target.value.trim(); const pos=e.target.selectionStart; render(); const q=document.getElementById('q'); q.focus(); try{q.setSelectionRange(pos,pos)}catch(_){} }
+  if(e.target.id==='storeQ'){ S.storeQ=e.target.value; document.getElementById('storeResults').innerHTML=storeResults(); return; }
+  if(e.target.id==='q'){ S.q=e.target.value.trim(); const el=document.getElementById('statusList'); if(el) el.outerHTML=statusList(); }
 });
 render();
 
