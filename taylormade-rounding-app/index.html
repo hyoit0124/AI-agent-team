@@ -313,6 +313,31 @@ nav.tabs .dot{position:absolute;top:8px;left:calc(50% + 8px);width:8px;height:8p
 .tree{margin:0;background:var(--surface);border-radius:12px;padding:12px;font-size:12px;line-height:1.7;overflow-x:auto;font-family:ui-monospace,Menlo,monospace}
 .stamp.on{border-color:var(--accent);background:var(--accent);color:#fff}
 .login .brand{color:var(--accent)}
+
+nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:#FF3B30;color:#fff;font-size:11px;font-weight:700;font-style:normal;line-height:18px;padding:0 5px}
+.cnt{background:#FF3B30;color:#fff;border-radius:9px;font-size:11px;padding:1px 7px}
+.mcover{position:relative;display:block;width:100%;aspect-ratio:16/9;border:0;padding:0;border-radius:18px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.mcover img{width:100%;height:100%;object-fit:cover;display:block}
+.mc-t{position:absolute;left:0;right:0;bottom:0;padding:28px 16px 14px;background:linear-gradient(transparent,rgba(17,24,39,.78));color:#fff;text-align:left;display:flex;flex-direction:column}
+.mc-t b{font-size:18px} .mc-t span{font-size:13px;opacity:.9}
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.icard{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.icard .ii{position:relative;display:block;aspect-ratio:16/10;background:#fff;border-bottom:1px solid var(--line)}
+.icard .ii img{width:100%;height:100%;object-fit:cover;display:block}
+.icard .n{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.icard em{position:absolute;right:6px;top:6px;font-style:normal;font-size:11px;font-weight:700;background:rgba(17,24,39,.7);color:#fff;border-radius:6px;padding:1px 6px}
+.icard b{font-size:14px;padding:8px 10px 10px}
+.fwrap{border:0;background:none;padding:0;text-align:left;width:100%}
+.fcard{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.fcard.fix{border-left-color:var(--amber);background:var(--amber-soft)}
+.fcard.ok{border-left-color:var(--green)}
+.fcard p{margin:0;font-size:14px;line-height:1.6}
+.fcard .new{color:#FF3B30;font-size:11px}
+.s-msg{color:var(--accent);background:var(--accent-soft)}
+.fimgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fimg{border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:#fff;display:flex;flex-direction:column;text-align:left}
+.fimg img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.fimg span{font-size:12px;font-weight:600;padding:6px 8px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -488,7 +513,7 @@ const S = {
   saveMonth:'11', savedM:{}, deletedM:{}, confirmDel:false,
   dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
   salesMode:'cmp', salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
-  contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{},
+  contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{}, msgs:{}, seen:{},
   aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', true), aiBusy:false, aiProg:'', aiErr:'', toast:null
 };
 const sub = (name, wk=CUR) => subs[wk+'|'+name];
@@ -534,10 +559,10 @@ function render(){
   const admin = S.role==='admin';
   const tabs = admin
     ? [['status','현황',I.chart],['notice','공지',I.doc],['award','포상',I.gift],['sales','판매 분석',I.trend],['save','사진 저장',I.folder]]
-    : [['home','홈',I.home],['manual','매뉴얼',BOOK_ICON],['upload','사진 올리기',I.cam],['mine','내 매장',I.store]];
+    : [['home','홈',I.home],['manual','매뉴얼',BOOK_ICON],['upload','사진 올리기',I.cam],['feed','피드백',BELL],['mine','내 매장',I.store]];
   const cur = admin ? S.atab : S.tab;
-  const body = admin ? ({status:vStatus,notice:vNotice,award:vAward,sales:vSales,save:vSave})[S.atab]() : ({home:vHome,manual:vManual,upload:vUpload,mine:vMine})[S.tab]();
-  const fixDot = !admin && sub(S.store).status==='fix';
+  const body = admin ? ({status:vStatus,notice:vNotice,award:vAward,sales:vSales,save:vSave})[S.atab]() : ({home:vHome,manual:vManual,upload:vUpload,feed:vFeed,mine:vMine})[S.tab]();
+  const unread = admin ? 0 : unreadOf(S.store);
   root.innerHTML = `<div class="app ${admin?'wide':''}">
     <header class="top"><div class="wrap">
       <span class="mark" aria-hidden="true">M</span>
@@ -546,7 +571,7 @@ function render(){
       <button class="linkbtn" data-act="logout">로그아웃</button>
     </div></header>
     <main class="wrap">${body}<p class="banner">시범 버전 · 다른 매장 상태와 사진은 예시 데이터</p></main>
-    <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span>${fixDot&&k==='upload'?'<i class="dot" aria-label="보완 요청"></i>':''}</button>`).join('')}</div></nav>
+    <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span>${unread&&k==='feed'?`<i class="badge num" aria-label="새 피드백 ${unread}개">${unread}</i>`:''}</button>`).join('')}</div></nav>
     ${S.detail ? vDetail() : ''}
     ${S.cmp ? vCompare() : ''}
     ${S.fb ? vFeedback() : ''}
@@ -596,10 +621,40 @@ function fixBox(s, withBtn){
     ${withBtn?'<button class="btn sm" data-tab="upload">다시 찍어 올리기</button>':'<span class="small">아래에서 사진을 다시 올리고 제출해 주세요.</span>'}
   </section>`;
 }
+// 매장이 받는 관리자 피드백 (보완 요청 · 승인 · 카톡 메시지)
+const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
+function feedOf(name){
+  const out = [];
+  for(const w of [W(CUR), ...monthWeeks('11').slice().reverse()]){
+    const x = subs[w.key+'|'+name]; if(!x) continue;
+    const t = typeOf(name);
+    if(x.status==='fix') out.push({kind:'fix', w, at:x.fixAt||x.at, text:x.reason||'관리자가 보완을 요청했어요.', items: Object.entries(x.verdict||{}).filter(([,v])=>v==='fix').map(([i])=>({it:itemsOf(w.key,t)[+i], src:manualOf(w.key,t).src(itemsOf(w.key,t)[+i]?.slide||1)})).filter(z=>z.it)});
+    if(x.status==='ok') out.push({kind:'ok', w, at:x.okAt||x.at, text:x.okNote || (x.autoApproved?'AI 검수에서 가이드와 모두 일치했어요. 스탬프를 드려요.':'가이드대로 잘 연출됐어요. 스탬프를 드려요.')});
+  }
+  for(const m of (S.msgs[name]||[])) out.push({kind:'msg', w:W(m.week), at:m.at, text:m.text});
+  return out.filter(e=>e.at).sort((p,q)=>q.at-p.at);
+}
+const unreadOf = name => feedOf(name).filter(e=>e.at > (S.seen[name]||0)).length;
+function feedCard(e, compact){
+  const head = {fix:['보완 요청','s-fix'], ok:['승인','s-ok'], msg:['관리자 메시지','s-msg']}[e.kind];
+  const unread = e.at > (S.seen[S.store]||0);
+  return `<article class="fcard ${e.kind}">
+    <div class="row between"><span class="pill ${head[1]}">${head[0]}</span><span class="small muted">${e.w?e.w.label+' · ':''}${stamp(e.at)}${unread?' <b class="new">NEW</b>':''}</span></div>
+    <p>${esc(compact && e.text.length>70 ? e.text.slice(0,70)+'…' : e.text).replace(/\n/g,'<br>')}</p>
+    ${!compact && e.items && e.items.length ? `<div class="fimgs">${e.items.map(z=>`<button class="fimg" data-fslide="${e.w.key}|${z.it.slide}"><img src="${z.src}" alt=""><span>${esc(z.it.n)} · 이 장표대로</span></button>`).join('')}</div>` : ''}
+    ${!compact && e.kind==='fix' && e.w.key===CUR && sub(S.store).status==='fix' ? '<button class="btn sm" data-tab="upload" style="width:100%">다시 찍어 올리기</button>' : ''}
+  </article>`;
+}
+function vFeed(){
+  const list = feedOf(S.store);
+  return `<section class="stack" style="gap:2px"><h2>관리자 피드백</h2><span class="small muted">보완 요청 · 승인 · 관리자 메시지를 모두 여기서 볼 수 있어요</span></section>
+    ${list.length ? list.map(e=>feedCard(e,false)).join('') : '<div class="empty-up">아직 받은 피드백이 없어요</div>'}`;
+}
 function vHome(){
-  const t = typeOf(S.store), s = sub(S.store), its = itemsOf(CUR,t);
+  const t = typeOf(S.store), s = sub(S.store), m = manualOf(CUR,t), its = m.items;
   const [lab] = ST[s.status];
   const todo = s.status==='none' || s.status==='fix';
+  const feed = feedOf(S.store), unread = unreadOf(S.store);
   return `${s.status==='fix' ? fixBox(s, true) : ''}
     <section class="hero">
       <div class="row between"><span class="eyebrow">이번 주 · ${TYPE[t]}</span><span class="hpill">${lab}</span></div>
@@ -608,9 +663,14 @@ function vHome(){
       ${todo ? `<button class="btn white" data-tab="upload">${ico(I.cam)} 사진 올리기</button>`
         : `<div class="done-line">${ico(I.check,18)} ${s.status==='ok'?'승인 완료 · 스탬프 지급':'제출 완료 · 관리자 검수 중'}</div>`}
     </section>
-    <section class="card stack" style="gap:10px">
-      <div class="row between"><h3>이번 주 연출 ${its.length}가지</h3><button class="linkbtn accent" data-tab="manual">매뉴얼 보기</button></div>
-      <div class="todo">${its.map((it,i)=>`<button class="todo-i" data-mitem="${i}"><span class="n num">${i+1}</span><span class="t">${esc(it.n)}</span>${it.req?'':'<em>선택</em>'}</button>`).join('')}</div>
+    ${feed.length ? `<section class="stack" style="gap:8px">
+      <div class="row between"><h3 class="row" style="gap:6px">관리자 피드백 ${unread?`<span class="cnt">${unread}</span>`:''}</h3><button class="linkbtn accent" data-tab="feed">전체 보기</button></div>
+      <button class="fwrap" data-tab="feed">${feedCard(feed[0], true)}</button>
+    </section>` : ''}
+    <button class="mcover" data-tab="manual" aria-label="${W(CUR).label} 매뉴얼 보기"><img src="${m.src(1)}" alt=""><span class="mc-t"><b>${W(CUR).label} 매뉴얼</b><span>장표 ${m.titles.length}장 · 눌러서 보기</span></span></button>
+    <section class="stack" style="gap:10px">
+      <div class="row between"><h3>이번 주 연출 ${its.length}가지</h3><span class="small muted">누르면 설명으로 이동</span></div>
+      <div class="igrid">${its.map((it,i)=>`<button class="icard" data-mitem="${i}"><span class="ii"><img src="${m.src(it.slide)}" alt="" loading="lazy"><span class="n num">${i+1}</span>${it.req?'':'<em>선택</em>'}</span><b>${esc(it.n)}</b></button>`).join('')}</div>
     </section>
     <section class="card row between"><div><span class="eyebrow">12월 스탬프</span><div class="num" style="font-weight:700;font-size:22px">${stampCount(S.store,monthWeeks('12'))} / 4</div></div><button class="btn sm line" data-tab="mine">스탬프판</button></section>`;
 }
@@ -691,7 +751,7 @@ function vAiCard(){
     <p class="small muted" style="margin:0">매뉴얼 장표와 매장 사진을 AI가 항목별로 비교해요. 모두 일치하면 자동 승인하고, 다른 부분이 있는 매장만 보완 사유 초안과 함께 남겨요.</p>
     ${S.aiKey ? `<label class="check-inline" for="autoOk"><input type="checkbox" id="autoOk" ${S.autoOk?'checked':''}> 모두 일치하면 자동 승인</label>
       <button class="btn" data-act="aiall" ${real.length&&!S.aiBusy?'':'disabled'}>${S.aiBusy?`검수하는 중… ${esc(S.aiProg||'')}`:real.length?`AI로 ${real.length}곳 검수하기`:'실제 사진이 올라온 검수 대기 매장이 없어요'}</button>
-      <span class="small muted">예시 데이터 매장은 사진이 없어 제외돼요 · 비용은 매장당 대략 100원 안팎(사진 수에 따라 달라짐)</span>
+      <span class="small muted">예시 데이터 매장은 사진이 없어 제외돼요 · 비용은 매장당 약 50~80원(사진 수에 따라 달라짐), 100곳이면 약 5천~8천원</span>
       <button class="linkbtn" data-act="aikeyclear" style="align-self:flex-start;padding:0">AI 키 지우기</button>`
     : `<div class="row"><input class="input" id="aikey" type="password" placeholder="Anthropic API 키 (sk-ant-…)" autocomplete="off" style="flex:1"><button class="btn sm" data-act="aikeysave">저장</button></div>
       <span class="small muted">키는 이 기기에만 저장돼요. 사용량 한도를 걸어 둔 키를 권장해요.</span>`}
@@ -744,7 +804,7 @@ function vDetail(){
     <div class="list">${its.map((it,i)=>{const v=s.verdict[i];const diffs=Object.entries(s.check[i]||{}).filter(([k,x])=>!k.startsWith('note:')&&x==='diff').length;return `<div class="crow">
       <div class="nm"><b>${esc(it.n)}</b><span>장표 ${it.slide}${it.codes?` · 품번 ${it.codes.length}개`:''}${v?` · <b style="color:var(${v==='ok'?'--green':'--amber'})">${v==='ok'?'가이드와 같음':diffs?`다른 부분 ${diffs}개`:'다름'}</b>`:''}</span></div>
       <button class="btn sm line" data-cmp="${i}">비교</button></div>`}).join('')}</div>
-    <label class="f" for="reason">보완 사유 · 매장 홈과 사진 올리기 화면에 그대로 보여요<textarea class="input" id="reason" placeholder="비교에서 '다름'을 고르거나 AI 검수를 하면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
+    <label class="f" for="reason">매장에 보낼 피드백 · 보완 사유 또는 칭찬 한마디 (매장 피드백 탭에 그대로 보여요)<textarea class="input" id="reason" placeholder="비교에서 '다름'을 고르거나 AI 검수를 하면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
     <label class="check" style="border:1px solid var(--line);border-radius:12px"><input type="checkbox" id="best" ${s.best?'checked':''}> <span><b>베스트 VM</b><br><span class="small muted">포상 선정 때 참고합니다</span></span></label>
     <div class="row"><button class="btn warn" data-act="fix">보완 요청</button><button class="btn" data-act="approve">승인</button></div>
     <button class="btn line" data-act="saveone">${ico(I.folder,18)} 이 매장 사진·보고서 저장</button>`
@@ -875,7 +935,7 @@ JSON만 답하세요:
   s.aiAt = new Date();
   if(bad){ s.aiResult='issue'; s.reason = lines.join('\n'); }
   else if(unclear){ s.aiResult='unclear'; }
-  else { s.aiResult='ok'; if(S.autoOk){ s.status='ok'; s.autoApproved=true; if(name===S.store) S.popStamp=true; } }
+  else { s.aiResult='ok'; if(S.autoOk){ s.status='ok'; s.autoApproved=true; s.okAt=new Date(); if(name===S.store) S.popStamp=true; } }
   return s.aiResult;
 }
 async function aiRun(names){
@@ -908,7 +968,7 @@ function vFeedback(){
     <div class="seg" role="group" aria-label="대상">${[['none','미제출'],['fix','보완 요청'],['both','둘 다']].map(([k,l])=>`<button data-fbt="${k}" aria-pressed="${S.fbTarget===k}">${l}</button>`).join('')}</div>
     <label class="f" for="fbmsg">메시지 · {매장}, {보완} 자리에 매장별 내용이 자동으로 들어가요<textarea class="input" id="fbmsg" style="min-height:110px">${esc(S.fbMsg ?? fbDefault())}</textarea></label>
     <button class="btn kakao" data-act="kakaoall">${ico(I.doc,18)} 단톡방용 전체 메시지 복사 (${targets.length}곳)</button>
-    <p class="small muted" style="margin:0">매장별 <b>카톡</b>을 누르면 공유 창이 열려요 → 카카오톡 → 해당 매장 채팅방을 고르면 내용이 채워져요. PC에서는 메시지가 복사돼요.</p>
+    <p class="small muted" style="margin:0">보낸 메시지는 매장 앱의 <b>피드백</b> 탭에도 남아요. 매장별 <b>카톡</b>을 누르면 공유 창이 열려요 → 카카오톡 → 해당 매장 채팅방을 고르면 내용이 채워져요. PC에서는 메시지가 복사돼요.</p>
     <div class="list">${targets.map(s=>{const c=S.contacts[s.name];const [l,cl]=ST[sub(s.name).status];return `<div class="crow">
       <div class="nm"><b>${esc(s.name)} <span class="pill ${cl}" style="margin-left:4px">${l}</span>${sent[s.name]?' <span class="small" style="color:var(--green)">보냄</span>':''}</b><span class="num">${c?esc(c):'연락처 미등록'}</span></div>
       <button class="btn sm kakao" data-act="kakaoone" data-name="${esc(s.name)}">카톡</button>
@@ -1323,10 +1383,11 @@ const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 const monthTitle = m => `${+m}월`;
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-cp],[data-rm],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   const d = el.dataset;
   if(d.smode){ S.salesMode=d.smode; return render(); }
+  if(d.fslide){ const [wk,i]=d.fslide.split('|'); S.viewer={week:wk, t:typeOf(S.store), i:+i}; return render(); }
   if(d.mweek){ S.manualWeek=d.mweek; window.scrollTo(0,0); return render(); }
   if(d.mitem!==undefined){ S.manualWeek=CUR; S.tab='manual'; S.scrollTo=+d.mitem; return render(); }
   if(d.mslide){ S.viewer = {week:S.tab==='manual'?(S.manualWeek||CUR):CUR, t:typeOf(S.store), i:+d.mslide}; return render(); }
@@ -1335,7 +1396,7 @@ document.addEventListener('click', async e=>{
   if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
   if(d.login){ S.loginMode = d.login; return render(); }
   if(d.acct){ S.loginStore = document.getElementById('loginStore')?.value || S.loginStore; S.account = d.acct; return render(); }
-  if(d.tab){ if(S.tab==='upload') saveMemoInputs(); if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
+  if(d.tab){ if(S.tab==='upload') saveMemoInputs(); if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
   if(d.open){ S.detail=d.open; S.aiErr=''; return render(); }
@@ -1353,7 +1414,7 @@ document.addEventListener('click', async e=>{
   if(a==='shoot'||a==='album'){ saveMemoInputs(); document.getElementById(a==='shoot'?'shootIn':'albumIn').click(); return; }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
-    if((S.loginMode||'store')==='store'){ S.role='store'; S.store=document.getElementById('loginStore').value; S.tab='home'; S.manualWeek=CUR;
+    if((S.loginMode||'store')==='store'){ S.role='store'; S.store=document.getElementById('loginStore').value; S.tab='home'; S.manualWeek=CUR; if(!S.seen[S.store]) S.seen[S.store]=addDays(W(CUR).mon,0);
       const s=sub(S.store); if(s.sample && s.status!=='fix'){ subs[CUR+'|'+S.store]={status:'none',photos:[],photoBlobs:[],verdict:{},check:{}}; } S.draft=[]; S.memo={}; }
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
@@ -1394,16 +1455,16 @@ document.addEventListener('click', async e=>{
     S.contacts=map; lsSet('rounding.contacts',map); S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg;
     toast(`연락처 ${Object.keys(map).length}곳 저장${bad?` · 매장명을 못 찾은 줄 ${bad}개`:''}`); return;
   }
-  if(a==='kakaoone'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const ok = await kakaoShare(fbText(d.name)); if(ok){ (S.fbSent||(S.fbSent={}))[d.name]=true; render(); } return; }
+  if(a==='kakaoone'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const txt=fbText(d.name); const ok = await kakaoShare(txt); if(ok){ S.fbSent[d.name]=true; (S.msgs[d.name]||(S.msgs[d.name]=[])).push({at:new Date(), week:CUR, text:txt.replace(/\n?앱: \S+/,'')}); render(); } return; }
   if(a==='kakaoall'){ S.fbMsg=document.getElementById('fbmsg')?.value ?? S.fbMsg; const t=fbTargets();
     const text = `[테일러메이드 VM] ${W(CUR).label} 사진 업로드 안내 (마감 ${dueLabel(CUR)})\n\n` + t.map(s=>{const x=sub(s.name);return `• ${s.name} — ${x.status==='fix'?'보완 요청: '+(x.reason||'').replace(/\n/g,' / '):'미제출'}`}).join('\n') + `\n\n앱: ${APP_URL}`;
-    return copy(text, `${t.length}곳 안내 메시지를 복사했어요. 단톡방에 붙여 넣어 주세요`); }
+    const now=new Date(); for(const st of t){ (S.msgs[st.name]||(S.msgs[st.name]=[])).push({at:now, week:CUR, text:fbText(st.name).replace(/\n?앱: \S+/,'')}); } return copy(text, `${t.length}곳 안내 메시지를 복사했어요. 단톡방에 붙여 넣어 주세요`); }
   if(a==='approve'||a==='fix'){
     const s=sub(S.detail); s.reason=document.getElementById('reason')?.value||''; s.best=document.getElementById('best')?.checked||false;
     if(a==='fix' && !s.reason.trim()){ toast('보완 사유를 한 줄 적어 주세요'); return; }
-    s.status = a==='approve'?'ok':'fix'; if(a==='fix') s.fixAt=new Date(); const n=S.detail; S.detail=null;
+    s.status = a==='approve'?'ok':'fix'; if(a==='fix') s.fixAt=new Date(); else { s.okAt=new Date(); s.okNote=s.reason.trim(); s.reason=''; } const n=S.detail; S.detail=null;
     if(a==='approve' && n===S.store) S.popStamp=true;
-    toast(a==='approve'?`${n} 승인 · 스탬프 지급`:`${n}에 보완 요청을 보냈어요 · 매장 홈에 바로 보여요`); return;
+    toast(a==='approve'?`${n} 승인 · 매장 피드백 탭에 보여요`:`${n}에 보완 요청을 보냈어요 · 매장 홈과 피드백 탭에 보여요`); return;
   }
   if(a==='saveone'){ const n=S.detail, st=STORES.find(x=>x.name===n); return saveBundle(`${W(CUR).label.replace(' ','')}_${safe(n)}`, W(CUR).label+' '+n, [W(CUR)], [{w:W(CUR), s:st, x:sub(n)}], {what:{photos:true, ppt:true, xlsx:false}}); }
   if(a==='zipperiod'){ const root=`매장관리_${S.dlFrom.slice(5).replace('-','')}-${S.dlTo.slice(5).replace('-','')}`; return saveBundle(root, `${S.dlFrom.slice(5).replace('-','/')}~${S.dlTo.slice(5).replace('-','/')}`, weeksInRange(), periodSubs()); }
