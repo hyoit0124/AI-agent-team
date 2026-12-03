@@ -1423,7 +1423,7 @@ function fileBtn(slot, data, label){
   return `<button class="btn ${data?'line':''}" data-act="picksales" data-slot="${slot}">${data?`${esc(data.label)} · 다른 파일로 바꾸기`:label}</button>`;
 }
 // ---- 마네킹 착장 아우터 판매 비교 ----
-const OUTER_RE = /^T[MW](DJ|JU|JP|DV|SC)/;   // 다운점퍼·점퍼·패딩점퍼·다운베스트·패딩 가디건
+const OUTER_RE = /^T[MW](DJ|JU|JP|DV|SC|SV)/;   // 다운점퍼·점퍼·패딩점퍼·다운베스트·가디건·베스트
 function outerLooks(weeks){
   const looks = new Map();
   for(const wk of weeks) for(const t of ['A','D']){
@@ -1483,7 +1483,7 @@ function vOuter(){
     <section class="card stack" style="gap:6px">
       <span class="eyebrow">${wks.map(k=>W(k).label.replace('주차','주')).join('·')} 마네킹 아우터 판매</span>
       <div class="osum"><div><span>${esc(bl)}</span><b class="num">${q0}장</b></div><div class="arrow">→</div><div class="now"><span>${esc(cl)}</span><b class="num">${q1}장</b></div></div>
-      <p style="margin:0;font-size:15px"><b style="color:var(--accent)">${q1-q0>=0?'+':''}${q1-q0}장 (${chgTxt(chg(q0,q1))})</b> 더 팔렸어요 · 매출 ${manwon(fb)} → ${manwon(fc)}</p>
+      <p style="margin:0;font-size:15px"><b style="color:var(--accent)">${q1-q0>=0?'+':''}${q1-q0}장 (${chgTxt(chg(q0,q1))})</b> ${q1-q0>=0?'더':'덜'} 팔렸어요 · 매출 ${manwon(fb)} → ${manwon(fc)}</p>
       <p class="small muted" style="margin:0">같은 기간 마네킹에 없던 아우터 ${others.length}개는 매출 ${och==null?'-':chgTxt(och)}</p>
     </section>
     <div class="stack" style="gap:10px">${cards.map(card).join('')}</div>
