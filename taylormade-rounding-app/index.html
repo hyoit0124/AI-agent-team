@@ -352,6 +352,34 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 .orow .nm{flex:1;min-width:0;display:flex;flex-direction:column}
 .orow .nm span{font-size:12px;color:var(--muted)}
 .orow.miss{opacity:.6}
+
+.sc{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:14px}
+.sc.ok{border-color:var(--accent);background:var(--accent-soft)} .sc.no{border-color:var(--amber);background:var(--amber-soft)}
+.sc img{width:88px;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.sc-b{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sc-b b{font-size:14px} .sc-b em{font-style:normal;font-size:11px;color:var(--muted)}
+.sc-btn{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc-btn button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 4px;font-size:13px;font-weight:700;color:var(--muted)}
+.sc-btn button[aria-pressed="true"]:first-child{background:var(--accent);border-color:var(--accent);color:#fff}
+.sc-btn button[aria-pressed="true"]:last-child{background:var(--amber);border-color:var(--amber);color:#fff}
+.sc-b .input{min-height:40px;font-size:14px}
+.rv3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rv3 div{background:var(--surface);border-radius:12px;padding:10px;display:flex;flex-direction:column}
+.rv3 b{font-size:20px} .rv3 span{font-size:11px;color:var(--muted);font-weight:600}
+.selfsum{background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.selfsum p{width:100%}
+.sct{font-size:12px;border-radius:6px;padding:2px 7px;background:var(--bg);border:1px solid var(--line)}
+.sct.ok{color:var(--accent);border-color:var(--accent-soft);background:var(--accent-soft)} .sct.no{color:var(--amber);background:var(--amber-soft);border-color:transparent}
+.qbar{height:6px;background:var(--surface);border-radius:9px;overflow:hidden} .qbar i{display:block;height:100%;background:var(--accent)}
+.qstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.qph{flex:0 0 78%;max-width:420px;aspect-ratio:4/3;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:0;background:#fff;scroll-snap-align:start;position:relative}
+.qph img{width:100%;height:100%;object-fit:cover;display:block}
+.qph.sample{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);background:repeating-linear-gradient(135deg,var(--surface) 0 10px,var(--gray-soft) 10px 20px)}
+.qstrip.guide .qph{flex-basis:46%;aspect-ratio:16/10}
+.qph.g img{object-fit:contain}
+.qph.g span{position:absolute;left:0;right:0;bottom:0;background:rgba(17,24,39,.72);color:#fff;font-size:11px;font-weight:600;padding:3px 6px;text-align:left}
+.qph.g.no{outline:3px solid var(--amber);outline-offset:-3px}
+.qbtns{display:grid;grid-template-columns:1fr 1.2fr 1.4fr;gap:8px;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--line);max-width:760px;width:100%;margin:0 auto}
 </style>
 </head>
 <body>
@@ -519,14 +547,22 @@ if(DEMO) (function seed(){
   }
 })();
 
-for(const [k,x] of Object.entries(subs)){ x.photos=[]; x.photoBlobs=[]; if(x.sample) x.nSample = 6 + hash(k)%4; }
+for(const [k,x] of Object.entries(subs)){ x.photos=[]; x.photoBlobs=[]; if(x.sample) x.nSample = 6 + hash(k)%4;
+  if(DEMO && k.startsWith(CUR+'|') && x.sample){ const name=k.split('|')[1], n=itemsOf(CUR,STORES.find(s=>s.name===name).type).length, h=hash(k);
+    if(x.status==='ok' && h%10<8){ x.auto='self'; x.self=Object.fromEntries([...Array(n)].map((_,i)=>[i,'ok'])); }
+    if(x.status==='wait'){ const bad=h%n; x.self=Object.fromEntries([...Array(n)].map((_,i)=>[i,i===bad?'no':'ok'])); x.selfNote={[bad]: ['상품 미입고로 비슷한 상품으로 대체했어요','POP가 아직 도착하지 않았어요','사이즈가 없어 다른 컬러로 연출했어요'][h%3]}; } } }
 const photoList = x => x.paths && x.paths.length ? x.paths.map((p,i)=>({path:p, url:x.photos[i]||null, blob:x.photoBlobs[i]||null})) : x.photos && x.photos.length ? x.photos.map((u,i)=>({url:u, blob:x.photoBlobs ? x.photoBlobs[i] : null})) : (x.sample ? Array.from({length:x.nSample||6}, ()=>({url:null, blob:null})) : []);
 const MAXPH = 30;
+const MIN_PH_AUTO = 3;            // 자동 승인 최소 사진 수
+const AUDIT_N = 10;               // 주간 표본 검수 매장 수
+// 최근 4주 안에 표본 검수에서 걸린 매장은 자동 승인 대신 관리자 검수
+const auditFailRecent = name => WEEKS.filter(w=>w.mon<=W(CUR).mon).slice(-5).some(w=>subs[w.key+'|'+name]?.audit==='fail');
+const selfAllOk = (x, t, wk=CUR) => !!x.self && itemsOf(wk,t).every((it,i)=>x.self[i]==='ok' || (!it.req && x.self[i]!=='no'));
 
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
-  loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:CUR, codes:{}, loginErr:'', loginBusy:false, scrollTo:null, popStamp:false, viewer:null,
+  self:{}, selfNote:{}, quick:null, loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:CUR, codes:{}, loginErr:'', loginBusy:false, scrollTo:null, popStamp:false, viewer:null,
   notices:[
     {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
@@ -676,6 +712,7 @@ async function fbLoadStore(name){
     onSnapshot(query(collection(FB.db,'msgs'), where('store','==',name)), qs=>{ S.msgs[name] = qs.docs.map(d=>{const m=d.data(); return {...m, at:toDate(m.at)};}).filter(m=>m.at); render(); }, ()=>{})
   ];
 }
+async function quickLoad(){ const n=S.quick&&S.quick.list[S.quick.i]; if(!n) return; try{ await resolveUrls(sub(n)); render(); }catch(e){} }
 async function fbLoadAdmin(){
   const {collection, getDocs, onSnapshot, query, where} = FB.fs;
   const qs = await getDocs(collection(FB.db,'subs'));
@@ -684,7 +721,7 @@ async function fbLoadAdmin(){
   S.codes = {}; cs.forEach(d=>{ S.codes[d.id] = d.data().code; });
   FB.unsub = [ onSnapshot(query(collection(FB.db,'subs'), where('week','==',CUR)), q=>{ q.docChanges().forEach(ch=>{ const v=ch.doc.data(); putSub(v.week, v.store, v); }); render(); }, ()=>{}) ];
 }
-async function fbSubmit(name, draft, memo, by){
+async function fbSubmit(name, draft, memo, by, extra={}){
   const {ref, uploadBytes} = FB.sg, {serverTimestamp} = FB.fs;
   const ts = Date.now(), paths = [];
   for(const [i,p] of draft.entries()){
@@ -693,7 +730,7 @@ async function fbSubmit(name, draft, memo, by){
     paths.push(path);
     S.toast = `사진 올리는 중… ${i+1}/${draft.length}`; render();
   }
-  await saveSub(name, {status:'wait', at:serverTimestamp(), by, memo, photos:paths, verdict:{}, check:{}, reason:'', best:false}, CUR, true);
+  await saveSub(name, {status:'wait', at:serverTimestamp(), by, memo, photos:paths, verdict:{}, check:{}, reason:'', best:false, ...extra, ...(extra.status==='ok'?{okAt:serverTimestamp()}:{})}, CUR, true);
   return paths;
 }
 async function fbAddMsg(name, text){
@@ -754,6 +791,7 @@ function render(){
     ${S.detail ? vDetail() : ''}
     ${S.cmp ? vCompare() : ''}
     ${S.fb ? vFeedback() : ''}
+    ${S.quick ? vQuick() : ''}
     ${S.viewer ? vViewer() : ''}
     ${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}
   </div>`;
@@ -822,7 +860,7 @@ function feedOf(name){
     const x = subs[w.key+'|'+name]; if(!x) continue;
     const t = typeOf(name);
     if(x.status==='fix') out.push({kind:'fix', w, at:x.fixAt||x.at, text:x.reason||'관리자가 보완을 요청했어요.', items: Object.entries(x.verdict||{}).filter(([,v])=>v==='fix').map(([i])=>({it:itemsOf(w.key,t)[+i], src:manualOf(w.key,t).src(itemsOf(w.key,t)[+i]?.slide||1)})).filter(z=>z.it)});
-    if(x.status==='ok') out.push({kind:'ok', w, at:x.okAt||x.at, text:x.okNote || (x.autoApproved?'AI 검수에서 가이드와 모두 일치했어요. 스탬프를 드려요.':'가이드대로 잘 연출됐어요. 스탬프를 드려요.')});
+    if(x.status==='ok') out.push({kind:'ok', w, at:x.okAt||x.at, text:x.okNote || (x.auto==='self'?'셀프 체크로 자동 승인됐어요. 스탬프를 드려요. (무작위 표본 검수 대상이 될 수 있어요)':x.autoApproved?'AI 검수에서 가이드와 모두 일치했어요. 스탬프를 드려요.':'가이드대로 잘 연출됐어요. 스탬프를 드려요.')});
   }
   for(const m of (S.msgs[name]||[])) out.push({kind:'msg', w:W(m.week), at:m.at, text:m.text});
   return out.filter(e=>e.at).sort((p,q)=>q.at-p.at);
@@ -884,6 +922,7 @@ function vManual(){
     <button class="btn line" data-mslide="1">장표 전체 차례로 보기 (${m.titles.length}장)</button>`;
 }
 
+function saveSelfNotes(){ document.querySelectorAll('[id^=selfnote-]').forEach(el=>{ S.selfNote[el.id.slice(9)] = el.value; }); }
 function saveMemoInputs(){ for(const [k] of MEMO_FIELDS){ const el=document.getElementById('memo-'+k); if(el) S.memo[k]=el.value; } }
 function vUpload(){
   const s = sub(S.store);
@@ -904,11 +943,28 @@ function vUpload(){
     ${n ? `<div class="row between"><b>올릴 사진 ${n}장</b><span class="small muted">최대 ${MAXPH}장</span></div>
       <div class="pgrid">${S.draft.map((p,i)=>`<div class="pg"><img src="${p.url}" alt="올릴 사진 ${i+1}"><button data-rm="${i}" aria-label="${i+1}번 사진 빼기">✕</button></div>`).join('')}</div>`
       : `<div class="empty-up">매뉴얼대로 연출한 매장 사진을 찍거나 앨범에서 골라 주세요</div>`}
+    ${vSelfCheck()}
     <section class="card stack" style="gap:12px">
       <div><h3>매장 메모</h3><span class="small muted">해당하는 칸만 적어 주세요</span></div>
       ${MEMO_FIELDS.map(([k,l,ph])=>`<label class="f" for="memo-${k}">${l}<textarea class="input" id="memo-${k}" rows="2" placeholder="${esc(ph)}">${esc(S.memo[k]||'')}</textarea></label>`).join('')}
     </section>
-    <button class="btn" data-act="submit" ${n?'':'disabled'}>${n?`사진 ${n}장 제출하기`:'사진을 1장 이상 올려 주세요'}</button>`;
+    ${(()=>{ const its=itemsOf(CUR,typeOf(S.store)), left=its.filter((it,i)=>!S.self[i]).length, noNote=its.some((it,i)=>S.self[i]==='no'&&!(S.selfNote[i]||'').trim());
+      const allOk = its.every((it,i)=>S.self[i]==='ok'||(!it.req&&S.self[i]!=='no'));
+      const msg = !n ? '사진을 1장 이상 올려 주세요' : left ? `연출 체크 ${left}개가 남았어요` : `사진 ${n}장 제출하기`;
+      return `<button class="btn" data-act="submit" ${n&&!left?'':'disabled'}>${msg}</button>
+      ${n&&!left?`<p class="small muted" style="margin:0;text-align:center">${allOk && n>=MIN_PH_AUTO && !auditFailRecent(S.store) ? '모두 가이드대로 했다고 체크했어요 → 제출하면 바로 승인돼요. 무작위 표본 검수 대상이 될 수 있어요.' : allOk && n<MIN_PH_AUTO ? `사진이 ${MIN_PH_AUTO}장 이상이면 바로 승인돼요. 지금은 관리자 검수로 넘어가요.` : '못 한 항목이 있어 관리자가 확인한 뒤 승인돼요.'}</p>`:''}`; })()}`;
+}
+function vSelfCheck(){
+  const t = typeOf(S.store), m = manualOf(CUR,t), its = m.items;
+  return `<section class="card stack" style="gap:10px">
+    <div><h3>연출 셀프 체크</h3><span class="small muted">항목마다 가이드대로 했는지 골라 주세요. 거짓 체크는 표본 검수에서 확인돼요.</span></div>
+    ${its.map((it,i)=>{ const v=S.self[i]; return `<div class="sc ${v||''}">
+      <img src="${m.src(it.slide)}" alt="" loading="lazy">
+      <div class="sc-b"><b>${esc(it.n)}${it.req?'':' <em>선택</em>'}</b>
+        <div class="sc-btn"><button data-self="${i}|ok" aria-pressed="${v==='ok'}">✓ 했어요</button><button data-self="${i}|no" aria-pressed="${v==='no'}">✕ 못 했어요</button></div>
+        ${v==='no'?`<input class="input" id="selfnote-${i}" placeholder="사유 (예: 상품 미입고, POP 미도착)" value="${esc(S.selfNote[i]||'')}">`:''}
+      </div></div>`; }).join('')}
+  </section>`;
 }
 
 function stampCount(name, weeks){ return weeks.filter(w=>subs[w.key+'|'+name]?.status==='ok').length; }
@@ -937,6 +993,7 @@ function countsFor(t, wk=CUR){
 }
 const aiBadge = x => !x.aiResult ? '' : x.aiResult==='ok' ? `<span class="aib ok">${x.autoApproved?'AI 자동 승인':'AI 일치'}</span>` : x.aiResult==='issue' ? '<span class="aib issue">AI 다른 부분</span>' : x.aiResult==='error' ? '<span class="aib">AI 실패</span>' : '<span class="aib">AI 판단 어려움</span>';
 function vAiCard(){
+  if(!S.aiKey) return `<details class="card soft"><summary class="small" style="font-weight:700;cursor:pointer">${ico(AI_ICON,16)} Claude AI 검수 (선택 · API 키 필요)</summary><div class="row" style="margin-top:10px"><input class="input" id="aikey" type="password" placeholder="Anthropic API 키 (sk-ant-…)" autocomplete="off" style="flex:1"><button class="btn sm" data-act="aikeysave">저장</button></div></details>`;
   const pend = STORES.filter(s=>s.type===S.atype && sub(s.name).status==='wait');
   const real = pend.filter(s=>photoList(sub(s.name)).some(p=>p.blob||p.path));
   return `<section class="card stack aicard" style="gap:10px">
@@ -960,6 +1017,49 @@ function statusList(){
   list.sort((a,b)=>order[sub(a.name).status]-order[sub(b.name).status] || a.name.localeCompare(b.name,'ko'));
   return `<div class="list" id="statusList">${list.length ? list.map(s=>{const x=sub(s.name);const [l,cl]=ST[x.status];return `<button class="li" data-open="${esc(s.name)}"><div class="nm"><b>${esc(s.name)} ${aiBadge(x)}</b><span>${esc(s.region)}${x.at?' · '+stamp(x.at)+' '+esc(x.by):''}</span></div><span class="pill ${cl}">${l}</span></button>`}).join('') : '<div class="empty">조건에 맞는 매장이 없어요</div>'}</div>`;
 }
+const isPending = x => x.status==='wait' || (x.audit==='pick');
+function reviewQueue(){ return STORES.filter(s=>s.type===S.atype && isPending(sub(s.name))).sort((a,b)=>(sub(b.name).audit==='pick')-(sub(a.name).audit==='pick')).map(s=>s.name); }
+function vReviewCard(){
+  const list = STORES.filter(s=>s.type===S.atype), xs = list.map(s=>sub(s.name));
+  const autoN = xs.filter(x=>x.auto==='self').length, waitN = xs.filter(x=>x.status==='wait').length;
+  const picks = list.filter(s=>sub(s.name).audit), done = picks.filter(s=>['pass','fail'].includes(sub(s.name).audit)).length, fails = picks.filter(s=>sub(s.name).audit==='fail').length;
+  const q = reviewQueue().length;
+  return `<section class="card stack" style="gap:10px">
+    <div class="row between"><h3>이번 주 검수</h3><span class="small muted">${TYPE[S.atype]}</span></div>
+    <div class="rv3">
+      <div><b class="num">${autoN}</b><span>셀프 체크 자동 승인</span></div>
+      <div><b class="num">${waitN}</b><span>확인 필요 (못 한 항목 등)</span></div>
+      <div><b class="num">${picks.length?`${done}/${picks.length}`:'-'}</b><span>표본 검수${fails?` · 불합격 ${fails}`:''}</span></div>
+    </div>
+    <div class="row">
+      <button class="btn sm line" style="flex:1" data-act="audit" ${autoN?'':'disabled'}>${picks.length?'표본 다시 뽑기':`표본 ${Math.min(AUDIT_N,autoN)}곳 뽑기`}</button>
+      <button class="btn sm" style="flex:1.4" data-act="quick" ${q?'':'disabled'}>${q?`빠른 검수 시작 (${q}곳)`:'검수할 매장 없음'}</button>
+    </div>
+    <p class="small muted" style="margin:0">모든 항목을 가이드대로 했다고 체크하고 사진이 ${MIN_PH_AUTO}장 이상이면 자동 승인돼요. 표본은 자동 승인 매장 중 무작위로 뽑고, 불합격 매장은 보완 요청 + 그 달 포상 제외 + 4주간 자동 승인 중지예요.</p>
+  </section>`;
+}
+function vQuick(){
+  const Q = S.quick, name = Q.list[Q.i];
+  if(!name) return `<div class="viewer light" role="dialog" aria-label="빠른 검수"><div class="vt"><b>빠른 검수 완료</b><button data-act="quickclose">닫기</button></div>
+    <div class="cmpbody" style="align-items:center;justify-content:center;text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center">${ico(I.check,32)}</div><h2>${Q.list.length}곳 검수를 마쳤어요</h2><p class="muted small">승인 ${Q.ok} · 보완 요청 ${Q.fix} · 건너뜀 ${Q.skip}</p><button class="btn" style="max-width:280px" data-act="quickclose">현황으로 돌아가기</button></div></div>`;
+  const st = STORES.find(x=>x.name===name), x = sub(name), m = manualOf(CUR, st.type), its = m.items, photos = photoList(x);
+  const nos = its.map((it,i)=>({it,i})).filter(({i})=>x.self && x.self[i]==='no');
+  const draft = x.reason || nos.map(({it,i})=>`${it.n}: ${(x.selfNote||{})[i]||'가이드와 다름'}`).join('\n');
+  return `<div class="viewer light" role="dialog" aria-label="빠른 검수">
+    <div class="vt"><b>${esc(name)} ${x.audit==='pick'?'<span class="aib issue">표본</span>':''}</b><span class="small muted num">${Q.i+1} / ${Q.list.length}</span><button data-act="quickclose">닫기</button></div>
+    <div class="cmpbody">
+      <div class="qbar"><i style="width:${(Q.i)/Q.list.length*100}%"></i></div>
+      ${nos.length?`<div class="fixbox" style="padding:10px 12px"><b class="small">매장이 못 했다고 체크한 항목</b>${nos.map(({it,i})=>`<p class="small" style="margin:0">· ${esc(it.n)} — ${esc((x.selfNote||{})[i]||'사유 없음')}</p>`).join('')}</div>`:x.audit==='pick'?'<p class="small muted" style="margin:0">셀프 체크로 자동 승인된 매장이에요. 사진이 가이드와 맞는지 확인해 주세요.</p>':''}
+      ${memoLines(x.memo).length?`<div class="memobox">${memoLines(x.memo).map(([k,v])=>`<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`:''}
+      <span class="f">매장 사진 ${photos.length}장</span>
+      <div class="qstrip">${photos.length?photos.map((p,k)=>p.url?`<button class="qph" data-qview="${k}"><img src="${p.url}" alt="매장 사진 ${k+1}"></button>`:`<div class="qph sample">${p.path?'불러오는 중':'예시 사진 '+(k+1)}</div>`).join(''):'<div class="empty">사진 없음</div>'}</div>
+      <span class="f">가이드 (${W(CUR).label})</span>
+      <div class="qstrip guide">${its.map((it,i)=>`<button class="qph g ${x.self&&x.self[i]==='no'?'no':''}" data-slide-q="${it.slide}"><img src="${m.src(it.slide)}" alt=""><span>${esc(it.n)}</span></button>`).join('')}</div>
+      <label class="f" for="qreason">보완 요청 사유 (보완 요청할 때만)<textarea class="input" id="qreason" rows="3">${esc(draft)}</textarea></label>
+    </div>
+    <div class="qbtns"><button class="btn ghost" data-act="qskip">건너뛰기</button><button class="btn warn" data-act="qfix">보완 요청</button><button class="btn" data-act="qok">${x.audit==='pick'?'표본 통과':'승인'}</button></div>
+  </div>`;
+}
 function vStatus(){
   const c = countsFor(S.atype);
   const rate = Math.round((c.all - c.none)/c.all*100);
@@ -977,6 +1077,7 @@ function vStatus(){
       </div>
       <button class="btn white" data-act="openfb">카톡으로 피드백 보내기 (${c.none+c.fix}곳)</button>
     </section>
+    ${vReviewCard()}
     ${vAiCard()}
     <div class="filters" role="group" aria-label="상태 필터">
       ${[['all','전체',c.all],['none','미제출',c.none],['wait','검수 대기',c.wait],['ai','AI 다른 부분',aiIssue],['fix','보완 요청',c.fix],['ok','승인',c.ok]].map(([k,l,v])=>`<button data-filter="${k}" aria-pressed="${S.filter===k}">${l} <span class="num">${v}</span></button>`).join('')}
@@ -994,6 +1095,7 @@ function vDetail(){
     <div class="row between"><div><h2 style="margin:0">${esc(name)}</h2><span class="small muted">${TYPE[st.type]} · ${esc(st.region)} · <span class="num">${esc(st.tel)}</span></span></div><span class="pill ${cl}">${l}</span></div>
     ${has ? `<p class="small muted" style="margin:0">${W(CUR).label} · ${stamp(s.at)} · ${esc(s.by)} · 사진 ${photos.length}장</p>
     ${s.aiResult?`<div class="aires ${s.aiResult}">${ico(AI_ICON,18)}<div><b>${s.aiResult==='ok'?(s.autoApproved?'AI 검수: 모두 일치 → 자동 승인':'AI 검수: 모두 일치'):s.aiResult==='issue'?'AI 검수: 다른 부분이 있어요':s.aiResult==='error'?'AI 검수에 실패했어요':'AI 검수: 판단이 어려운 항목이 있어요'}</b>${s.aiSummary?`<span>${esc(s.aiSummary)}</span>`:''}</div></div>`:''}
+    ${s.self?`<div class="selfsum"><b class="small">셀프 체크</b> ${its.map((it,i)=>`<span class="sct ${s.self[i]||''}" title="${esc((s.selfNote||{})[i]||'')}">${s.self[i]==='no'?'✕':s.self[i]==='ok'?'✓':'·'} ${esc(it.n)}</span>`).join('')}${Object.entries(s.selfNote||{}).filter(([,v])=>v).map(([i,v])=>`<p class="small" style="margin:4px 0 0">· ${esc(its[i]?.n||'')}: ${esc(v)}</p>`).join('')}${s.auto==='self'?'<p class="small" style="margin:4px 0 0;color:var(--accent)">셀프 체크로 자동 승인됨</p>':''}${s.audit?`<p class="small" style="margin:4px 0 0"><b>표본 검수: ${({pick:'확인 대기',pass:'통과',fail:'불합격'})[s.audit]}</b></p>`:''}</div>`:''}
     ${memo.length?`<div class="memobox">${memo.map(([k,v])=>`<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`:''}
     <div class="pgrid">${photos.map((p,k)=>p.url?`<button class="pg" data-cmp="0" data-p="${k}" aria-label="매장 사진 ${k+1}"><img src="${p.url}" alt=""></button>`:`<div class="pg sample">${p.path?'불러오는 중':'예시 '+(k+1)}</div>`).join('')}</div>
     <div class="row between"><h3>가이드 항목별 비교</h3>${S.aiKey&&real?`<button class="btn sm line" data-act="aione" ${S.aiBusy?'disabled':''}>${ico(AI_ICON,16)} AI로 검수</button>`:''}</div>
@@ -1224,7 +1326,7 @@ function vNotice(){
 // ---- 포상 ----
 function candidates(month, t){
   const weeks = monthWeeks(month);
-  return STORES.filter(s=>s.type===t && stampCount(s.name,weeks)===weeks.length).map(s=>({...s, best:weeks.filter(w=>subs[w.key+'|'+s.name]?.best).length}));
+  return STORES.filter(s=>s.type===t && stampCount(s.name,weeks)===weeks.length && !weeks.some(w=>subs[w.key+'|'+s.name]?.audit==='fail')).map(s=>({...s, best:weeks.filter(w=>subs[w.key+'|'+s.name]?.best).length}));
 }
 function vAward(){
   const m = S.awardMonth;
@@ -1658,9 +1760,10 @@ const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 const monthTitle = m => `${+m}월`;
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-cp],[data-rm],[data-oweek],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-self],[data-quick],[data-slide-q],[data-qview],[data-oweek],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   const d = el.dataset;
+  if(d.self){ const [i,v]=d.self.split('|'); saveMemoInputs(); saveSelfNotes(); S.self[i] = S.self[i]===v ? undefined : v; return render(); }
   if(d.oweek){ const w=d.oweek, o=S.outerWeeks; S.outerWeeks = o.includes(w) ? o.filter(x=>x!==w) : [...o,w]; if(!S.outerWeeks.length) S.outerWeeks=[w]; return render(); }
   if(d.smode){ S.salesMode=d.smode; return render(); }
   if(d.fslide){ const [wk,i]=d.fslide.split('|'); S.viewer={week:wk, t:typeOf(S.store), i:+i}; return render(); }
@@ -1668,12 +1771,14 @@ document.addEventListener('click', async e=>{
   if(d.mitem!==undefined){ S.manualWeek=CUR; S.tab='manual'; S.scrollTo=+d.mitem; return render(); }
   if(d.mslide){ S.viewer = {week:S.tab==='manual'?(S.manualWeek||CUR):CUR, t:typeOf(S.store), i:+d.mslide}; return render(); }
   if(d.smonth){ S.saveMonth=d.smonth; S.confirmDel=false; return render(); }
+  if(d.slideQ){ const st=STORES.find(x=>x.name===S.quick.list[S.quick.i]); S.viewer={week:CUR, t:st.type, i:+d.slideQ}; return render(); }
+  if(d.qview!==undefined){ const x=sub(S.quick.list[S.quick.i]); const p=photoList(x)[+d.qview]; if(p&&p.url) window.open(p.url,'_blank'); return; }
   if(d.slideAdmin){ const st=STORES.find(x=>x.name===S.cmp.store); S.viewer = {week:CUR, t:st.type, i:+d.slideAdmin}; return render(); }
   if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
   if(d.pickstore){ S.loginStore=d.pickstore; S.storeQ=''; return render(); }
   if(d.login){ S.loginMode = d.login; return render(); }
   if(d.acct){ S.account = d.acct; return render(); }
-  if(d.tab){ if(S.tab==='upload') saveMemoInputs(); if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
+  if(d.tab){ if(S.tab==='upload'){ saveMemoInputs(); saveSelfNotes(); } if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
   if(d.open){ S.detail=d.open; S.aiErr=''; render(); if(LIVE){ const x=sub(d.open); resolveUrls(x).then(()=>render()).catch(()=>{}); } return; }
@@ -1693,6 +1798,24 @@ document.addEventListener('click', async e=>{
   if(a==='mkcodes'){ try{ const n=await fbMakeCodes(false); toast(n?`${n}개 매장 코드를 만들었어요`:'모든 매장에 코드가 있어요'); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
   if(a==='recode'){ try{ const c=newCode(); await FB.fs.setDoc(FB.fs.doc(FB.db,'codes',d.name),{code:c}); S.codes[d.name]=c; toast(`${d.name} 새 코드 ${c} · 기존 로그인은 끊겨요`); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
   if(a==='codesxlsx'){ try{ await loadXLSX(); const rows=[['구분','매장','지역','로그인 코드'], ...STORES.map(s=>[TYPE[s.type], s.name, s.region, S.codes[s.name]||''])]; const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:22},{wch:7},{wch:12}]; XLSX.utils.book_append_sheet(wb, ws, '로그인 코드'); await dl.save({filename:'매장_로그인코드.xlsx', data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])}); toast('코드 엑셀을 저장했어요 · 외부 공유 주의'); }catch(e){ toast('저장하지 못했어요'); } return; }
+  if(a==='audit'){
+    const pool = STORES.filter(s=>s.type===S.atype && sub(s.name).auto==='self');
+    for(const s of STORES.filter(s=>s.type===S.atype)){ const x=sub(s.name); if(x.audit==='pick'){ x.audit=null; persist(s.name,{audit:null}); } }
+    const picks = pool.map(s=>({s, r:Math.random()})).sort((a,b)=>a.r-b.r).slice(0,AUDIT_N).map(o=>o.s.name);
+    for(const n of picks){ const x=sub(n); if(x.audit!=='pass' && x.audit!=='fail'){ x.audit='pick'; persist(n,{audit:'pick'}); } }
+    toast(`표본 ${picks.length}곳을 뽑았어요 · 빠른 검수에 먼저 나와요`); return render();
+  }
+  if(a==='quick'){ S.quick={list:reviewQueue(), i:0, ok:0, fix:0, skip:0}; S.detail=null; render(); if(LIVE) quickLoad(); return; }
+  if(a==='quickclose'){ S.quick=null; return render(); }
+  if(a==='qok'||a==='qfix'||a==='qskip'){
+    const Q=S.quick, n=Q.list[Q.i], x=sub(n);
+    if(a==='qfix'){ const r=(document.getElementById('qreason')?.value||'').trim(); if(!r){ toast('보완 사유를 한 줄 적어 주세요'); return; }
+      const wasPick = x.audit==='pick'; x.status='fix'; x.reason=r; x.fixAt=new Date(); if(wasPick) x.audit='fail'; x.auto=null;
+      persist(n,{status:'fix', reason:r, fixAt:x.fixAt, ...(wasPick?{audit:'fail'}:{}), auto:null}); Q.fix++; }
+    if(a==='qok'){ if(x.audit==='pick'){ x.audit='pass'; persist(n,{audit:'pass'}); } else { x.status='ok'; x.okAt=new Date(); x.reason=''; persist(n,{status:'ok', okAt:x.okAt, reason:''}); } Q.ok++; }
+    if(a==='qskip') Q.skip++;
+    Q.i++; render(); document.querySelector('.cmpbody')?.scrollTo(0,0); if(LIVE) quickLoad(); return;
+  }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
     const mode = S.loginMode||'store';
@@ -1721,19 +1844,23 @@ document.addEventListener('click', async e=>{
   if(a==='logout'){ if(LIVE){ await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; } S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
-    saveMemoInputs();
+    saveMemoInputs(); saveSelfNotes();
     const n=S.draft.length; if(!n || S.busy) return;
+    if(itemsOf(CUR,typeOf(S.store)).some((it,i)=>S.self[i]==='no' && !(S.selfNote[i]||'').trim())){ toast('못 했어요를 고른 항목에 사유를 적어 주세요'); return; }
+    const tt=typeOf(S.store), selfData={self:{...S.self}, selfNote:{...S.selfNote}};
+    const autoOk = selfAllOk(selfData, tt) && n>=MIN_PH_AUTO && !auditFailRecent(S.store);
+    const autoFields = autoOk ? {status:'ok', auto:'self', autoApproved:true} : {};
     if(LIVE){
       S.busy=true; S.toast='사진 올리는 중…'; render();
-      try{ const paths = await fbSubmit(S.store, S.draft, {...S.memo}, S.account);
-        subs[CUR+'|'+S.store]={status:'wait', at:new Date(), by:S.account, memo:{...S.memo}, paths, photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false};
-        S.draft=[]; S.memo={}; S.busy=false; window.scrollTo(0,0); toast(`사진 ${n}장을 제출했어요. 검수 후 스탬프가 지급돼요`);
+      try{ const paths = await fbSubmit(S.store, S.draft, {...S.memo}, S.account, {...selfData, ...autoFields});
+        subs[CUR+'|'+S.store]={status:'wait', at:new Date(), okAt:autoOk?new Date():null, by:S.account, memo:{...S.memo}, paths, photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false, ...selfData, ...autoFields};
+        S.draft=[]; S.memo={}; S.self={}; S.selfNote={}; S.busy=false; if(autoOk) S.popStamp=true; window.scrollTo(0,0); toast(autoOk?`사진 ${n}장 제출 · 셀프 체크로 바로 승인됐어요`:`사진 ${n}장을 제출했어요. 관리자 확인 후 승인돼요`);
       }catch(e){ S.busy=false; toast('제출하지 못했어요. '+fbErr(e)); }
       return;
     }
-    subs[CUR+'|'+S.store]={status:'wait', at:new Date(), by:S.account, memo:{...S.memo},
-      photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false};
-    S.draft=[]; S.memo={}; window.scrollTo(0,0); toast(`사진 ${n}장을 제출했어요. 검수 후 스탬프가 지급돼요`); return;
+    subs[CUR+'|'+S.store]={status:'wait', at:new Date(), okAt:autoOk?new Date():null, by:S.account, memo:{...S.memo},
+      photos:S.draft.map(p=>p.url), photoBlobs:S.draft.map(p=>p.blob), verdict:{}, check:{}, reason:'', best:false, ...selfData, ...autoFields};
+    S.draft=[]; S.memo={}; S.self={}; S.selfNote={}; if(autoOk) S.popStamp=true; window.scrollTo(0,0); toast(autoOk?`사진 ${n}장 제출 · 셀프 체크로 바로 승인됐어요`:`사진 ${n}장을 제출했어요. 관리자 확인 후 승인돼요`); return;
   }
   if(a==='cmpclose'){ S.cmp=null; return render(); }
   if(a==='cmpsave'){
@@ -1819,6 +1946,7 @@ document.addEventListener('change', async e=>{
   if(t.id==='gift'){ S.gift=t.value; }
 });
 document.addEventListener('keydown', e=>{
+  if(S.quick && !S.viewer && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName||'')){ const k={a:'qok',f:'qfix',ArrowRight:'qskip'}[e.key]; if(k){ document.querySelector(`[data-act=${k}]`)?.click(); return; } }
   if(!S.viewer) return;
   const n = manualOf(S.viewer.week,S.viewer.t).titles.length;
   if(e.key==='Escape'){ S.viewer=null; render(); }
@@ -1826,6 +1954,7 @@ document.addEventListener('keydown', e=>{
   if(e.key==='ArrowLeft' && S.viewer.i>1){ S.viewer.i--; render(); }
 });
 document.addEventListener('input', e=>{
+  if(e.target.id && e.target.id.startsWith('selfnote-')){ S.selfNote[e.target.id.slice(9)] = e.target.value; return; }
   if(e.target.id && e.target.id.startsWith('memo-')){ S.memo[e.target.id.slice(5)] = e.target.value; return; }
   if(e.target.id==='storeQ'){ S.storeQ=e.target.value; document.getElementById('storeResults').innerHTML=storeResults(); return; }
   if(e.target.id==='q'){ S.q=e.target.value.trim(); const el=document.getElementById('statusList'); if(el) el.outerHTML=statusList(); }

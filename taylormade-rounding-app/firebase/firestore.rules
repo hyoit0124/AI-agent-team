@@ -36,7 +36,8 @@ service cloud.firestore {
       allow create, update: if isAdmin() || (
         myStore(id.split('__')[1])
         && request.resource.data.store == id.split('__')[1]
-        && request.resource.data.status == 'wait'
+        && (request.resource.data.status == 'wait'
+            || (request.resource.data.status == 'ok' && request.resource.data.auto == 'self'))   // 셀프 체크 자동 승인
         && (resource == null || resource.data.status != 'ok')
       );
       allow delete: if isAdmin();
