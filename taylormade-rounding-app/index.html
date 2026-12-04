@@ -1363,6 +1363,21 @@ function loadXLSX(){
   if(window.XLSX) return Promise.resolve();
   return new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=ok; sc.onerror=()=>no(new Error('엑셀 읽기 도구를 불러오지 못했어요')); document.head.appendChild(sc); });
 }
+// 판매 데이터 저장: 관리자 기기(localStorage) + 실시간 연결 시 관리자 전용 서버 문서. 공개 저장소에는 올리지 않음.
+const SALES_KEY = 'rounding.sales';
+const salesStore = () => lsGet(SALES_KEY, {sets:{}, base:'', cur:''});
+function salesSave(d, slot){
+  const st = salesStore(); st.sets[d.label] = {label:d.label, file:d.file, by:d.by, savedAt:Date.now()}; st[slot] = d.label; lsSet(SALES_KEY, st);
+  if(LIVE && FB.db && S.role==='admin'){ FB.fs.setDoc(FB.fs.doc(FB.db,'sales',d.label.replace(/\//g,'_')), {label:d.label, file:d.file||'', by:d.by, savedAt:FB.fs.serverTimestamp()}).catch(()=>{}); }
+}
+function salesRestore(){ const st = salesStore(); S.salesBase = st.sets[st.base] || null; S.salesCur = st.sets[st.cur] || null; }
+async function salesPull(){
+  if(!LIVE || !FB.db) return;
+  try{ const qs = await FB.fs.getDocs(FB.fs.collection(FB.db,'sales')); const st = salesStore();
+    qs.forEach(d=>{ const v=d.data(); if(v && v.label && v.by && !st.sets[v.label]) st.sets[v.label] = {label:v.label, file:v.file, by:v.by, savedAt:Date.now()}; });
+    if(!st.base || !st.cur){ const ls = Object.keys(st.sets).sort(); st.base = st.base || ls[0] || ''; st.cur = st.cur || ls[1] || ''; }
+    lsSet(SALES_KEY, st); salesRestore(); }catch(e){}
+}
 async function readSales(file){
   await loadXLSX();
   const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type:'array'});
@@ -1420,7 +1435,11 @@ function compareWeeks(){
   return {T, featured, other, groups, rows, missing:[...FC].filter(c=>!B.by[c]&&!C.by[c])};
 }
 function fileBtn(slot, data, label){
-  return `<button class="btn ${data?'line':''}" data-act="picksales" data-slot="${slot}">${data?`${esc(data.label)} · 다른 파일로 바꾸기`:label}</button>`;
+  const sets = Object.values(salesStore().sets).sort((a,b)=>a.label.localeCompare(b.label,'ko'));
+  if(!sets.length) return `<button class="btn" data-act="picksales" data-slot="${slot}">${label}</button>`;
+  return `<div class="row" style="gap:8px"><select class="input" data-salesel="${slot}" style="flex:1" aria-label="저장된 판매 데이터">
+      <option value="">저장된 데이터 고르기</option>${sets.map(x=>`<option value="${esc(x.label)}" ${data&&data.label===x.label?'selected':''}>${esc(x.label)}</option>`).join('')}</select>
+    <button class="btn sm line" data-act="picksales" data-slot="${slot}">새 엑셀</button></div>`;
 }
 // ---- 마네킹 착장 아우터 판매 비교 ----
 const OUTER_RE = /^T[MW](DJ|JU|JP|DV|SC|SV)/;   // 다운점퍼·점퍼·패딩점퍼·다운베스트·가디건·베스트
@@ -1488,7 +1507,7 @@ function vOuter(){
     </section>
     <div class="stack" style="gap:10px">${cards.map(card).join('')}</div>
     ${cards.some(o=>!has(o.c))?`<p class="small" style="margin:0;color:var(--amber)">· 데이터가 없는 품번은 판매분석을 뽑을 때 해당 품목(예: 가디건)을 포함하면 함께 나와요.</p>`:''}
-    <p class="small muted" style="margin:0">· 막대는 판매 수량(장)이에요. 파일은 이 기기에서만 읽어요.</p>`;
+    <p class="small muted" style="margin:0">· 막대는 판매 수량(장)이에요. 올린 판매 데이터는 관리자 기기에 저장돼 다음부터 바로 보여요${LIVE?' (서버 관리자 전용 공간에도 저장)':''}. 공개 저장소에는 올리지 않아요.</p>`;
 }
 function vSales(){
   const wkOpts = sel => Object.keys(MANUALS).sort().map(k=>`<option value="${k}" ${sel===k?'selected':''}>${W(k).label} 매뉴얼 (품번 ${featuredCodes(k).length}개)</option>`).join('');
@@ -1957,7 +1976,8 @@ document.addEventListener('change', async e=>{
   }
   if(t.id==='autoOk'){ S.autoOk=t.checked; lsSet('rounding.autook', t.checked); }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
-  if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ const r = await readSales(t.files[0]); if(S.pickSlot==='base') S.salesBase=r; else S.salesCur=r; }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); }
+  if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ const r = await readSales(t.files[0]); if(S.pickSlot==='base') S.salesBase=r; else S.salesCur=r; salesSave(r, S.pickSlot==='base'?'base':'cur'); S.savedMsg=`'${r.label}' 판매 데이터를 저장했어요 · 다음부터 다시 안 올려도 돼요`; }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); if(S.savedMsg){ toast(S.savedMsg); S.savedMsg=null; } }
+  if(t.dataset.salesel){ const st=salesStore(), x=st.sets[t.value]||null; if(t.dataset.salesel==='base') S.salesBase=x; else S.salesCur=x; st[t.dataset.salesel]=t.value; lsSet(SALES_KEY, st); render(); }
   if(t.id==='salesWeek'){ S.salesWeek=t.value; render(); }
   if(t.id==='baseWeek'){ S.baseWeek=t.value; render(); }
   if(t.id==='dlFrom'||t.id==='dlTo'){ S[t.id]=t.value; if(S.dlFrom>S.dlTo){ if(t.id==='dlFrom') S.dlTo=S.dlFrom; else S.dlFrom=S.dlTo; } render(); }
@@ -1987,6 +2007,7 @@ async function enterStore(name){
 async function enterAdmin(){
   await fbLoadAdmin();
   for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
+  await salesPull();
   S.role='admin'; S.atab='status';
 }
 async function bootLive(){
@@ -2000,6 +2021,7 @@ async function bootLive(){
     } else if(!u.isAnonymous){ await enterAdmin(); render(); }
   }catch(e){ console.warn('자동 로그인 실패', e); }
 }
+salesRestore();
 render();
 if(LIVE) bootLive();
 
