@@ -424,7 +424,7 @@ const monthWeeks = m => WEEKS.filter(w=>w.key.startsWith(m+'-'));
   while(d < end){ const k = new Date(d+9*3600e3), mo = k.getUTCMonth()+1, iso = k.toISOString().slice(0,10); const prevSame = WEEKS.filter(w=>+w.key.split('-')[0]===mo && w.mon.slice(0,4)===iso.slice(0,4)).length; const n = prevSame+1;
     if(!WEEKS.some(w=>w.mon===iso)) WEEKS.push({key:`${mo}-${n}`, label:`${mo}월 ${n}주차`, mon:iso}); d += 7*864e5; } })();
 // Firebase 콘솔 설정(데이터베이스·저장소·로그인·보안 규칙)이 끝나면 FB_ON을 true로 바꿉니다. 그 전에는 ?live=1 로만 시험.
-const FB_ON = false;
+const FB_ON = true;
 const DEMO = /[?&]demo=1/.test(location.search);
 const LIVE = !DEMO && (FB_ON || /[?&]live=1/.test(location.search));
 let CUR = '12-1';
@@ -1374,9 +1374,13 @@ function salesRestore(){ const st = salesStore(); S.salesBase = st.sets[st.base]
 async function salesPull(){
   if(!LIVE || !FB.db) return;
   try{ const qs = await FB.fs.getDocs(FB.fs.collection(FB.db,'sales')); const st = salesStore();
-    qs.forEach(d=>{ const v=d.data(); if(v && v.label && v.by && !st.sets[v.label]) st.sets[v.label] = {label:v.label, file:v.file, by:v.by, savedAt:Date.now()}; });
+    const onServer = new Set();
+    qs.forEach(d=>{ const v=d.data(); if(v && v.label && v.by){ onServer.add(v.label); if(!st.sets[v.label]) st.sets[v.label] = {label:v.label, file:v.file, by:v.by, savedAt:Date.now()}; } });
+    let up = 0;
+    for(const x of Object.values(st.sets)) if(!onServer.has(x.label)){ await FB.fs.setDoc(FB.fs.doc(FB.db,'sales',x.label.replace(/\//g,'_')), {label:x.label, file:x.file||'', by:x.by, savedAt:FB.fs.serverTimestamp()}); up++; }
+    if(up) S.salesSynced = up;
     if(!st.base || !st.cur){ const ls = Object.keys(st.sets).sort(); st.base = st.base || ls[0] || ''; st.cur = st.cur || ls[1] || ''; }
-    lsSet(SALES_KEY, st); salesRestore(); }catch(e){}
+    lsSet(SALES_KEY, st); salesRestore(); }catch(e){ console.warn('판매 데이터 동기화 실패', e); }
 }
 async function readSales(file){
   await loadXLSX();
@@ -2009,6 +2013,7 @@ async function enterAdmin(){
   for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
   await salesPull();
   S.role='admin'; S.atab='status';
+  if(S.salesSynced){ const n=S.salesSynced; S.salesSynced=0; setTimeout(()=>toast(`이 기기의 판매 데이터 ${n}개를 서버에 저장했어요`), 300); }
 }
 async function bootLive(){
   const sess = lsGet('rounding.session', null);
