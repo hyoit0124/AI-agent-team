@@ -14,7 +14,7 @@ service firebase.storage {
     // photos/주차/매장명/파일.jpg
     match /photos/{week}/{store}/{file} {
       allow read: if isAdmin() || myStore(store);
-      allow create: if myStore(store)
+      allow create: if (isAdmin() || myStore(store))   // 관리자 대신 올리기 허용
         && request.resource.size < 4 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
       allow delete: if isAdmin();

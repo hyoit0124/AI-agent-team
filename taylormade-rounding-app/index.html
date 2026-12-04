@@ -403,6 +403,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 <div id="root"></div>
 <input type="file" id="shootIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="albumIn" accept="image/*" multiple hidden>
+<input type="file" id="proxyIn" accept="image/*" multiple hidden>
+<input type="file" id="bulkIn" webkitdirectory multiple hidden>
 <input type="file" id="noticeFile" accept="image/*,application/pdf" multiple hidden>
 <input type="file" id="salesFile" accept=".xls,.xlsx" hidden>
 
@@ -1077,6 +1079,46 @@ function vQuick(){
     <div class="qbtns"><button class="btn ghost" data-act="qskip">건너뛰기</button><button class="btn warn" data-act="qfix">보완 요청</button><button class="btn" data-act="qok">${x.audit==='pick'?'표본 통과':'승인'}</button></div>
   </div>`;
 }
+// ---- 관리자가 받은 사진 대신 올리기 ----
+function vBulkCard(){
+  const B = S.bulk;
+  if(B && B.groups){
+    const ok = B.groups.filter(g=>g.store), bad = B.groups.filter(g=>!g.store);
+    return `<section class="card stack" style="gap:10px">
+      <div class="row between"><h3>폴더에서 찾은 매장</h3><span class="small muted">사진 ${ok.reduce((a,g)=>a+g.files.length,0)}장</span></div>
+      <div class="list">${ok.map(g=>`<div class="crow"><div class="nm"><b>${esc(g.store)}</b><span>폴더 '${esc(g.folder)}' · 사진 ${g.files.length}장${sub(g.store).status!=='none'?' · 이미 제출 있음 → 사진 추가':''}</span></div></div>`).join('') || '<div class="empty">매장 이름과 맞는 폴더가 없어요</div>'}</div>
+      ${bad.length?`<p class="small" style="margin:0;color:var(--amber)">매장을 못 찾은 폴더 ${bad.length}개: ${bad.map(g=>esc(g.folder)).join(', ')} (폴더 이름을 매장명으로 바꿔 주세요)</p>`:''}
+      <div class="row"><button class="btn ghost" style="flex:1" data-act="bulkcancel">취소</button><button class="btn" style="flex:2" data-act="bulkgo" ${ok.length&&!S.busy?'':'disabled'}>${S.busy?esc(S.bulkProg||'올리는 중…'):`${ok.length}개 매장 올리기`}</button></div>
+    </section>`;
+  }
+  return `<details class="card soft"><summary class="small" style="font-weight:700;cursor:pointer">${ico(I.folder,16)} 카톡 등으로 받은 매장 사진 한 번에 올리기 (PC)</summary>
+    <p class="small muted" style="margin:8px 0">큰 폴더 안에 <b>매장명 폴더</b>를 만들고 사진을 넣은 뒤, 큰 폴더를 고르면 매장별로 나눠 올려요. 예: 12월1주/롯데잠실/사진.jpg · 매장 1곳만이면 매장 상세의 '받은 사진 대신 올리기'가 더 간단해요.</p>
+    <button class="btn sm" data-act="bulkpick">폴더 고르기</button></details>`;
+}
+function matchStore(folder){
+  const n = norm(folder); if(!n) return null;
+  const exact = STORES.find(s=>norm(s.name)===n); if(exact) return exact.name;
+  const part = STORES.filter(s=>norm(s.name).includes(n) || n.includes(norm(s.name)));
+  return part.length===1 ? part[0].name : null;
+}
+async function proxyUpload(name, blobsWithUrl){
+  const x = sub(name), had = x.status!=='none';
+  if(LIVE){
+    const {ref, uploadBytes} = FB.sg, {serverTimestamp, doc, getDoc} = FB.fs;
+    const ts = Date.now(), paths = [];
+    for(const [i,p] of blobsWithUrl.entries()){ const path=`photos/${CUR}/${name}/${ts}_admin_${String(i+1).padStart(2,'0')}.jpg`; await uploadBytes(ref(FB.st,path), p.blob, {contentType:'image/jpeg'}); paths.push(path); }
+    const snap = await getDoc(doc(FB.db,'subs',subId(CUR,name)));
+    const old = snap.exists() ? (snap.data().photos||[]) : [];
+    if(snap.exists() && snap.data().status!=='none') await saveSub(name, {photos:[...old, ...paths]});
+    else await saveSub(name, {status:'wait', at:serverTimestamp(), by:'관리자 대리 업로드', memo:{}, photos:paths, verdict:{}, check:{}, reason:'', best:false}, CUR, true);
+    x.paths = [...old, ...paths]; x.photos = []; x.photoBlobs = [];   // 주소는 상세 화면에서 다시 받아옴
+  } else {
+    x.paths = [];
+    x.photos = [...(had?(x.photos||[]):[]), ...blobsWithUrl.map(p=>p.url)];
+    x.photoBlobs = [...(had?(x.photoBlobs||[]):[]), ...blobsWithUrl.map(p=>p.blob)];
+  }
+  if(!had){ x.status='wait'; x.at=new Date(); x.by='관리자 대리 업로드'; x.memo={}; x.sample=false; }
+}
 function vStatus(){
   const c = countsFor(S.atype);
   const rate = Math.round((c.all - c.none)/c.all*100);
@@ -1094,6 +1136,7 @@ function vStatus(){
       </div>
       <button class="btn white" data-act="openfb">카톡으로 피드백 보내기 (${c.none+c.fix}곳)</button>
     </section>
+    ${vBulkCard()}
     ${vReviewCard()}
     ${vAiCard()}
     <div class="filters" role="group" aria-label="상태 필터">
@@ -1122,8 +1165,9 @@ function vDetail(){
     <label class="f" for="reason">매장에 보낼 피드백 · 보완 사유 또는 칭찬 한마디 (매장 피드백 탭에 그대로 보여요)<textarea class="input" id="reason" placeholder="비교에서 '다름'을 고르거나 AI 검수를 하면 자동으로 채워집니다">${esc(s.reason||'')}</textarea></label>
     <label class="check" style="border:1px solid var(--line);border-radius:12px"><input type="checkbox" id="best" ${s.best?'checked':''}> <span><b>베스트 VM</b><br><span class="small muted">포상 선정 때 참고합니다</span></span></label>
     <div class="row"><button class="btn warn" data-act="fix">보완 요청</button><button class="btn" data-act="approve">승인</button></div>
-    <button class="btn line" data-act="saveone">${ico(I.folder,18)} 이 매장 사진·보고서 저장</button>`
-    : `<div class="empty">아직 업로드하지 않았어요</div><button class="btn line" data-act="openfb">카톡으로 피드백 보내기</button>`}
+    <button class="btn line" data-act="saveone">${ico(I.folder,18)} 이 매장 사진·보고서 저장</button>
+    <button class="btn ghost" data-act="proxy">${ico(I.cam,18)} 사진 더 올리기 (관리자 대신 올리기)</button>`
+    : `<div class="empty">아직 업로드하지 않았어요</div><button class="btn" data-act="proxy">${ico(I.cam,18)} 받은 사진 대신 올리기</button><button class="btn line" data-act="openfb">카톡으로 피드백 보내기</button>`}
     <button class="btn ghost" data-act="close">닫기</button>
   </div></div>`;
 }
@@ -1860,6 +1904,17 @@ document.addEventListener('click', async e=>{
     if(a==='qskip') Q.skip++;
     Q.i++; render(); document.querySelector('.cmpbody')?.scrollTo(0,0); if(LIVE) quickLoad(); return;
   }
+  if(a==='proxy'){ S.proxyFor=S.detail; document.getElementById('proxyIn').click(); return; }
+  if(a==='bulkpick'){ document.getElementById('bulkIn').click(); return; }
+  if(a==='bulkcancel'){ S.bulk=null; return render(); }
+  if(a==='bulkgo'){
+    const groups=S.bulk.groups.filter(g=>g.store); S.busy=true; let done=0, fail=0, nph=0;
+    for(const g of groups){
+      S.bulkProg=`올리는 중… ${done+1}/${groups.length} ${g.store}`; render();
+      try{ const ps=[]; for(const f of g.files){ try{ ps.push(await compress(f)); }catch(e){} } if(ps.length){ await proxyUpload(g.store, ps); nph+=ps.length; } done++; }catch(e){ fail++; console.warn(e); }
+    }
+    S.busy=false; S.bulk=null; S.bulkProg=''; toast(`${done}개 매장 · 사진 ${nph}장을 올렸어요${fail?` · 실패 ${fail}곳 (Storage 규칙 확인)`:''} · 검수 대기로 들어갔어요`); return;
+  }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
     const mode = S.loginMode||'store';
@@ -1977,6 +2032,17 @@ document.addEventListener('change', async e=>{
     for(const f of files){ if(S.draft.length>=MAXPH){ over++; continue; } try{ S.draft.push(await compress(f)); }catch(err){ bad++; } }
     S.toast=null; render();
     if(bad||over) toast([bad?`${bad}장은 읽지 못했어요`:'', over?`최대 ${MAXPH}장이라 ${over}장은 빠졌어요`:''].filter(Boolean).join(' · '));
+  }
+  if(t.id==='proxyIn' && t.files.length){
+    const files=[...t.files], name=S.proxyFor; t.value=''; if(!name) return;
+    S.busy=true; S.toast=`${name} 사진 ${files.length}장을 올리는 중…`; render();
+    try{ const ps=[]; for(const f of files){ try{ ps.push(await compress(f)); }catch(e){} } await proxyUpload(name, ps); S.busy=false; S.detail=name; render(); toast(`${name}에 사진 ${ps.length}장을 올렸어요 · 바로 검수할 수 있어요`); if(LIVE) resolveUrls(sub(name)).then(render).catch(()=>{}); }
+    catch(e){ S.busy=false; toast('올리지 못했어요. '+fbErr(e)+' (Storage 규칙에 관리자 업로드 허용 필요)'); }
+    return;
+  }
+  if(t.id==='bulkIn' && t.files.length){
+    const by={}; for(const f of t.files){ if(!/^image\//.test(f.type) && !/\.(jpe?g|png|heic|webp)$/i.test(f.name)) continue; const parts=(f.webkitRelativePath||f.name).split('/'); const folder = parts.length>2 ? parts[1] : parts[0]; (by[folder]||(by[folder]=[])).push(f); }
+    t.value=''; S.bulk={groups:Object.entries(by).map(([folder,files])=>({folder, files, store:matchStore(folder)})).sort((a,b)=>!!b.store-!!a.store)}; render(); return;
   }
   if(t.id==='autoOk'){ S.autoOk=t.checked; lsSet('rounding.autook', t.checked); }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
