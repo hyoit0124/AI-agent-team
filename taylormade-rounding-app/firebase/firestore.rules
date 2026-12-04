@@ -42,6 +42,10 @@ service cloud.firestore {
       );
       allow delete: if isAdmin();
     }
+    // 판매 분석 데이터: 관리자만
+    match /sales/{id} {
+      allow read, write: if isAdmin();
+    }
     // 관리자 메시지(카톡 발송 기록)
     match /msgs/{id} {
       allow read: if isAdmin() || myStore(resource.data.store);
