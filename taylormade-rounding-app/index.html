@@ -397,6 +397,28 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;he
 .obar span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .obar i{display:block;height:14px;border-radius:4px;background:#C9CFDA;min-width:2px}
 .obar.now i{background:var(--accent)} .obar b{text-align:right;font-size:13px}
+
+nav.tabs button{font-size:11px}
+.chat{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.cbody{height:min(56vh,520px);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.cday{align-self:center;font-size:11px;color:var(--muted);background:var(--bg);border-radius:99px;padding:2px 10px;margin:4px 0}
+.cb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:82%}
+.cb.me{align-self:flex-end;align-items:flex-end}
+.cbx{background:var(--bg);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px;line-height:1.5}
+.cb.me .cbx{background:var(--accent);border-color:var(--accent);color:#fff;border-radius:14px 14px 4px 14px}
+.cb span{font-size:10.5px;color:var(--muted)}
+.cin{display:flex;gap:8px;padding:8px;border-top:1px solid var(--line);background:var(--bg)}
+.cin textarea{flex:1;min-height:40px;max-height:120px;resize:none}
+.vcard{display:grid;grid-template-columns:64px 1fr;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg)}
+.vcard.확정{border-color:var(--accent)} .vcard.취소,.vcard.반려{opacity:.6}
+.vd{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--accent-soft);border-radius:10px;padding:8px 4px;color:var(--accent)}
+.vd b{font-size:15px} .vd span{font-size:12px;font-weight:700}
+.vb{display:flex;flex-direction:column;gap:6px;min-width:0}
+.vb p{margin:0;font-size:14px;line-height:1.5}
+.vact{display:flex;flex-direction:column;gap:6px}
+.vbanner{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:14px;padding:12px 14px}
+.vbanner svg{color:var(--accent);flex:none} .vbanner div{display:flex;flex-direction:column} .vbanner span{font-size:12px;color:var(--muted)}
+.seg .cnt{font-style:normal;margin-left:4px}
 </style>
 </head>
 <body>
@@ -581,7 +603,7 @@ const selfAllOk = (x, t, wk=CUR) => !!x.self && itemsOf(wk,t).every((it,i)=>x.se
 const S = {
   role:null, store:null, account:'매니저', tab:'home',
   atab:'status', atype:'A', filter:'all', q:'', detail:null, cmp:null, fb:false,
-  self:{}, selfNote:{}, quick:null, loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:CUR, codes:{}, loginErr:'', loginBusy:false, scrollTo:null, popStamp:false, viewer:null,
+  self:{}, selfNote:{}, quick:null, chat:[], visits:[], talkSeg:'chat', seenChat: lsGet('rounding.seenChat', {}), chatStore:null, vDraft:{}, pDraft:{}, keep:{}, loginStore: lsGet('rounding.store',''), storeQ:'', draft:[], memo:{}, manualWeek:CUR, codes:{}, loginErr:'', loginBusy:false, scrollTo:null, popStamp:false, viewer:null,
   notices:[
     {week:'11-2', type:'A', posted:'11/9(월)'},{week:'11-2', type:'D', posted:'11/9(월)'},
     {week:'11-3', type:'A', posted:'11/16(월)'},{week:'11-3', type:'D', posted:'11/16(월)'},
@@ -727,6 +749,7 @@ async function fbLoadStore(name){
     if(snap.exists()) putSub(w.key, name, snap.data());
   }
   FB.unsub = [
+    ...talkListen(name),
     onSnapshot(doc(FB.db,'subs',subId(CUR,name)), snap=>{ if(snap.exists()){ putSub(CUR,name,snap.data()); render(); } }, ()=>{}),
     onSnapshot(query(collection(FB.db,'msgs'), where('store','==',name)), qs=>{ S.msgs[name] = qs.docs.map(d=>{const m=d.data(); return {...m, at:toDate(m.at)};}).filter(m=>m.at); render(); }, ()=>{})
   ];
@@ -737,8 +760,9 @@ async function fbLoadAdmin(){
   const qs = await getDocs(collection(FB.db,'subs'));
   qs.forEach(d=>{ const v=d.data(); if(v.week && v.store) putSub(v.week, v.store, v); });
   const cs = await getDocs(collection(FB.db,'codes'));
-  S.codes = {}; cs.forEach(d=>{ S.codes[d.id] = d.data().code; });
-  FB.unsub = [ onSnapshot(query(collection(FB.db,'subs'), where('week','==',CUR)), q=>{ q.docChanges().forEach(ch=>{ const v=ch.doc.data(); putSub(v.week, v.store, v); }); render(); }, ()=>{}) ];
+  S.codes = {}; S.codeCustom = {}; cs.forEach(d=>{ S.codes[d.id] = d.data().code; if(d.data().custom) S.codeCustom[d.id]=true; });
+  await fbSyncPins();
+  FB.unsub = [ ...talkListen(null), onSnapshot(query(collection(FB.db,'subs'), where('week','==',CUR)), q=>{ q.docChanges().forEach(ch=>{ const v=ch.doc.data(); putSub(v.week, v.store, v); }); render(); }, ()=>{}) ];
 }
 async function fbSubmit(name, draft, memo, by, extra={}){
   const {ref, uploadBytes} = FB.sg, {serverTimestamp} = FB.fs;
@@ -767,12 +791,160 @@ async function fbDeletePhotos(rows){
   return n;
 }
 const newCode = () => String(Math.floor(100000 + Math.random()*900000));
+async function fbSyncPins(){
+  const {doc, writeBatch} = FB.fs; const b = writeBatch(FB.db); let n = 0;
+  for(const s of STORES){ if(S.codeCustom[s.name]) continue; const p = telPin(s); if(S.codes[s.name]!==p){ b.set(doc(FB.db,'codes',s.name), {code:p, custom:false}); S.codes[s.name]=p; n++; } }
+  if(n) await b.commit();
+  return n;
+}
 async function fbMakeCodes(all){
   const {doc, writeBatch} = FB.fs;
   const b = writeBatch(FB.db); let n = 0;
   for(const s of STORES){ if(!all && S.codes[s.name]) continue; const c = newCode(); b.set(doc(FB.db,'codes',s.name), {code:c}); S.codes[s.name]=c; n++; }
   if(n) await b.commit();
   return n;
+}
+
+// ---- 소통: 채팅 · 라운딩 신청/일정 ----
+const telPin = s => (s.tel||'').replace(/\D/g,'').slice(-4);
+const telMask = s => (s.tel||'').replace(/\d{4}$/,'****');
+const CHAT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
+const CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+const todayStr = () => new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const dLabel = d => { if(!d) return ''; const x = new Date(d+'T00:00:00+09:00'); return `${x.getMonth()+1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`; };
+const VST = {'요청':['신청됨','s-wait'], '확정':['확정','s-ok'], '완료':['다녀옴','s-msg'], '반려':['어려움','s-none'], '취소':['취소','s-none']};
+const tAt = x => x && x.at ? x.at.getTime() : 0;
+
+// 데이터 쓰기 (실시간 연결이면 서버, 예시 모드면 이 기기)
+async function talkAdd(col, obj){
+  if(LIVE){ const {collection, addDoc, serverTimestamp} = FB.fs; await addDoc(collection(FB.db,col), {...obj, at:serverTimestamp()}); return; }
+  const arr = col==='chat' ? S.chat : S.visits; arr.push({...obj, id:'l'+Date.now()+Math.random(), at:new Date()});
+}
+async function talkUpdate(col, id, fields){
+  if(LIVE){ const {doc, updateDoc} = FB.fs; await updateDoc(doc(FB.db,col,id), fields); return; }
+  const arr = col==='chat' ? S.chat : S.visits; const x = arr.find(v=>v.id===id); if(x) Object.assign(x, fields);
+}
+function talkListen(store){
+  if(!LIVE) return [];
+  const {collection, query, where, onSnapshot} = FB.fs;
+  const q = c => store ? query(collection(FB.db,c), where('store','==',store)) : collection(FB.db,c);
+  const map = qs => qs.docs.map(d=>{ const v=d.data(); return {...v, id:d.id, at:toDate(v.at)||new Date()}; });
+  return [
+    onSnapshot(q('chat'), qs=>{ S.chat = map(qs); render(); }, ()=>{}),
+    onSnapshot(q('visits'), qs=>{ S.visits = map(qs); render(); }, ()=>{})
+  ];
+}
+// 안 읽은 채팅 수
+const chatSeenAdmin = () => lsGet('rounding.chatSeen', {});
+function unreadChat(store, side){
+  const seen = side==='admin' ? (chatSeenAdmin()[store]||0) : (S.seenChat[store]||0);
+  return S.chat.filter(m=>m.store===store && m.from!==side && tAt(m)>seen).length;
+}
+function markChatRead(store, side){
+  const now = Date.now();
+  if(side==='admin'){ const m = chatSeenAdmin(); m[store]=now; lsSet('rounding.chatSeen', m); }
+  else { S.seenChat[store]=now; lsSet('rounding.seenChat', S.seenChat); }
+}
+function bubbles(list, me){
+  if(!list.length) return '<div class="empty">아직 대화가 없어요. 궁금한 점을 남겨 주세요.</div>';
+  let last = '';
+  return list.sort((a,b)=>tAt(a)-tAt(b)).map(m=>{ const d = m.at ? m.at.toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}) : '';
+    const sep = d!==last ? `<div class="cday">${d}</div>` : ''; last = d;
+    const mine = m.from===me;
+    return `${sep}<div class="cb ${mine?'me':''}"><div class="cbx">${esc(m.text).replace(/\n/g,'<br>')}</div><span>${mine?'':esc(m.from==='admin'?'본사 VMD':(m.by||'매장'))+' · '}${m.at?m.at.toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}):''}</span></div>`; }).join('');
+}
+const chatBox = (id) => `<div class="cin"><textarea class="input" id="${id}" rows="1" placeholder="메시지 입력"></textarea><button class="btn sm" data-act="chatsend">보내기</button></div>`;
+function visitCard(v, side){
+  const [l,c] = VST[v.status] || [v.status,'s-wait'];
+  const who = v.kind==='plan' ? '본사 방문 일정' : '매장 라운딩 신청';
+  return `<div class="vcard ${v.status}">
+    <div class="vd"><b>${dLabel(v.date)}</b><span>${esc(v.slot||'')}</span></div>
+    <div class="vb"><div class="row between"><span class="small muted">${side==='admin'?`<b style="color:var(--ink)">${esc(v.store)}</b> · `:''}${who}</span><span class="pill ${c}">${l}</span></div>
+      ${v.note?`<p>${esc(v.note).replace(/\n/g,'<br>')}</p>`:''}
+      ${v.reply?`<p class="small" style="color:var(--accent)">본사: ${esc(v.reply)}</p>`:''}
+      ${side==='store' && v.kind==='request' && v.status==='요청' ? `<button class="linkbtn" style="padding:0;align-self:flex-start" data-act="vcancel" data-id="${v.id}">신청 취소</button>`:''}
+      ${side==='admin' && v.status==='요청' ? `<div class="vact"><input class="input" type="date" id="vdate-${v.id}" value="${v.date}"><input class="input" id="vreply-${v.id}" placeholder="답변 (선택)"><div class="row"><button class="btn sm ghost" style="flex:1" data-act="vreject" data-id="${v.id}">어려워요</button><button class="btn sm" style="flex:1.4" data-act="vok" data-id="${v.id}">이 날짜로 확정</button></div></div>`:''}
+      ${side==='admin' && v.status==='확정' ? `<div class="row" style="gap:8px"><button class="btn sm line" data-act="vdone" data-id="${v.id}">다녀왔어요</button><button class="linkbtn" data-act="vcancel" data-id="${v.id}">취소</button></div>`:''}
+    </div></div>`;
+}
+// 매장: 소통 탭
+function vTalk(){
+  const seg = S.talkSeg || 'chat';
+  const segs = `<div class="seg" role="group" aria-label="소통">${[['chat','채팅'],['visit','라운딩'],['feed','피드백']].map(([k,l])=>{ const n = k==='chat'?unreadChat(S.store,'store'):k==='feed'?unreadOf(S.store):0; return `<button data-tseg="${k}" aria-pressed="${seg===k}">${l}${n?` <i class="cnt">${n}</i>`:''}</button>`; }).join('')}</div>`;
+  if(seg==='feed') return segs + vFeed();
+  if(seg==='visit'){
+    const mine = S.visits.filter(v=>v.store===S.store).sort((a,b)=>a.date.localeCompare(b.date));
+    const up = mine.filter(v=>v.date>=todayStr() && v.status!=='취소'), past = mine.filter(v=>v.date<todayStr() || v.status==='취소').reverse().slice(0,5);
+    return `${segs}
+      <section class="card stack" style="gap:10px">
+        <h3>라운딩 신청</h3>
+        <span class="small muted" style="margin-top:-6px">본사 VMD가 매장에 와 줬으면 하는 날짜를 골라 주세요</span>
+        <div class="row"><input class="input" type="date" id="vDate" min="${todayStr()}" value="${S.vDraft?.date||''}" style="flex:1.3"><div class="seg" style="flex:1" role="group" aria-label="시간대">${['오전','오후'].map(x=>`<button data-vslot="${x}" aria-pressed="${(S.vDraft?.slot||'오후')===x}">${x}</button>`).join('')}</div></div>
+        <textarea class="input" id="vNote" rows="2" placeholder="요청 내용 (예: 신상 입고 후 벽면 연출 점검)">${esc(S.vDraft?.note||'')}</textarea>
+        <button class="btn" data-act="vreq">신청하기</button>
+      </section>
+      <h3 style="margin:4px 0 0">예정된 라운딩</h3>
+      ${up.length ? up.map(v=>visitCard(v,'store')).join('') : '<div class="empty">예정된 라운딩이 없어요</div>'}
+      ${past.length?`<details><summary class="small muted" style="cursor:pointer">지난 기록 ${past.length}건</summary><div class="stack" style="gap:8px;margin-top:8px">${past.map(v=>visitCard(v,'store')).join('')}</div></details>`:''}`;
+  }
+  const list = S.chat.filter(m=>m.store===S.store);
+  return `${segs}<section class="chat"><div class="cbody" id="cbody">${bubbles(list,'store')}</div>${chatBox('chatText')}</section>`;
+}
+// 관리자: 소통 탭
+function vTalkAdmin(){
+  const seg = S.talkSeg==='visit' ? 'visit' : 'chat';
+  const pend = S.visits.filter(v=>v.status==='요청').length;
+  const unreadAll = STORES.reduce((a,s)=>a+unreadChat(s.name,'admin'),0);
+  const segs = `<div class="seg" role="group" aria-label="소통">${[['chat','채팅',unreadAll],['visit','라운딩',pend]].map(([k,l,n])=>`<button data-tseg="${k}" aria-pressed="${seg===k}">${l}${n?` <i class="cnt">${n}</i>`:''}</button>`).join('')}</div>`;
+  if(seg==='visit'){
+    const req = S.visits.filter(v=>v.status==='요청').sort((a,b)=>a.date.localeCompare(b.date));
+    const sched = S.visits.filter(v=>v.status==='확정' && v.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date));
+    const done = S.visits.filter(v=>v.status==='완료').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
+    return `${segs}
+      <h3 style="margin:4px 0 0">매장 신청 ${req.length}건</h3>
+      ${req.length ? req.map(v=>visitCard(v,'admin')).join('') : '<div class="empty">새 신청이 없어요</div>'}
+      <section class="card stack" style="gap:10px">
+        <h3>방문 일정 등록 · 매장에 공유</h3>
+        <input class="input" id="pStore" list="storeList" placeholder="매장명 (예: 롯데잠실)" value="${esc(S.pDraft?.store||'')}"><datalist id="storeList">${STORES.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist>
+        <div class="row"><input class="input" type="date" id="pDate" min="${todayStr()}" value="${S.pDraft?.date||''}" style="flex:1.3"><div class="seg" style="flex:1" role="group" aria-label="시간대">${['오전','오후'].map(x=>`<button data-pslot="${x}" aria-pressed="${(S.pDraft?.slot||'오후')===x}">${x}</button>`).join('')}</div></div>
+        <input class="input" id="pNote" placeholder="메모 (예: 12월 2주 매뉴얼 점검)" value="${esc(S.pDraft?.note||'')}">
+        <button class="btn" data-act="vplan">일정 등록</button>
+        <span class="small muted">등록하면 해당 매장 앱의 '라운딩'과 홈 화면에 바로 보여요</span>
+      </section>
+      <h3 style="margin:4px 0 0">다가오는 라운딩 ${sched.length}건</h3>
+      ${sched.length ? sched.map(v=>visitCard(v,'admin')).join('') : '<div class="empty">확정된 일정이 없어요</div>'}
+      ${done.length?`<details><summary class="small muted" style="cursor:pointer">다녀온 라운딩 ${done.length}건</summary><div class="stack" style="gap:8px;margin-top:8px">${done.map(v=>visitCard(v,'admin')).join('')}</div></details>`:''}`;
+  }
+  if(S.chatStore){
+    const n = S.chatStore, list = S.chat.filter(m=>m.store===n);
+    return `${segs}<div class="row between"><button class="linkbtn accent" style="padding:0" data-act="chatback">← 대화 목록</button><b>${esc(n)}</b></div>
+      <section class="chat"><div class="cbody" id="cbody">${bubbles(list,'admin')}</div>${chatBox('chatText')}</section>`;
+  }
+  const threads = STORES.map(s=>{ const ms = S.chat.filter(m=>m.store===s.name).sort((a,b)=>tAt(b)-tAt(a)); return {s, last:ms[0], un:unreadChat(s.name,'admin')}; }).filter(t=>t.last).sort((a,b)=>tAt(b.last)-tAt(a.last));
+  return `${segs}
+    <div class="row"><input class="input" id="newChat" list="storeList2" placeholder="매장을 골라 대화 시작" style="flex:1"><datalist id="storeList2">${STORES.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist><button class="btn sm" data-act="chatnew">열기</button></div>
+    <div class="list">${threads.length ? threads.map(t=>`<button class="li" data-chatopen="${esc(t.s.name)}"><div class="nm"><b>${esc(t.s.name)}</b><span>${t.last.from==='admin'?'나: ':''}${esc(t.last.text.slice(0,40))}</span></div>${t.un?`<i class="cnt">${t.un}</i>`:`<span class="small muted">${t.last.at?t.last.at.toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'}):''}</span>`}</button>`).join('') : '<div class="empty">아직 대화가 없어요</div>'}</div>`;
+}
+// 매장 홈: 다가오는 라운딩 안내
+function nextVisitBanner(){
+  const v = S.visits.filter(x=>x.store===S.store && x.status==='확정' && x.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  return v ? `<button class="vbanner" data-tab="talk" data-tseg2="visit">${ico(CAL_ICON,20)}<div><b>${dLabel(v.date)} ${esc(v.slot||'')} 본사 라운딩 ${v.kind==='plan'?'예정':'확정'}</b><span>${esc(v.note||'자세히 보기')}</span></div></button>` : '';
+}
+// 예시 모드 데이터
+function seedTalk(){
+  if(!DEMO) return;
+  const ago = (d,h=10) => new Date(Date.now()-d*864e5 - h*3600e3);
+  const day = n => new Date(Date.now()+9*3600e3+n*864e5).toISOString().slice(0,10);
+  S.chat = [
+    {id:'c1', store:'롯데잠실', from:'store', by:'매니저', text:'착장 2 핑크 아우터가 아직 입고 전이에요. 그레이로 대체해도 될까요?', at:ago(1,3)},
+    {id:'c2', store:'롯데잠실', from:'admin', text:'네, 장표 4번 그레이 착장으로 연출해 주세요. 입고되면 다시 바꿔 주시면 돼요.', at:ago(1,2)},
+    {id:'c3', store:'죽전(대)', from:'store', by:'매니저', text:'크리스마스 POP 추가로 1장 더 받을 수 있을까요?', at:ago(0,1)}
+  ];
+  S.visits = [
+    {id:'v1', store:'롯데잠실', kind:'plan', status:'확정', date:day(4), slot:'오후', note:'12월 2주 매뉴얼 점검 · 겨울 VP 교체', at:ago(2)},
+    {id:'v2', store:'죽전(대)', kind:'request', status:'요청', date:day(6), slot:'오전', note:'신상 입고 후 벽면 연출 점검 부탁드려요', at:ago(0,2)},
+    {id:'v3', store:'현대판교', kind:'request', status:'요청', date:day(8), slot:'오후', note:'매장 레이아웃 변경 상담', at:ago(0,5)}
+  ];
 }
 
 // ---- 화면 ----
@@ -788,16 +960,19 @@ const BOOK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const AI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.8L12 16l-1.8-4.7L6 9.5l4.2-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>';
 const ico = (svg, n=20) => svg.replace('<svg', `<svg width="${n}" height="${n}"`);
 
+const KEEP_IDS = ['chatText','vDate','vNote','pStore','pDate','pNote','newChat'];
 function render(){
   const root = document.getElementById('root');
+  const act = document.activeElement && document.activeElement.id;
+  for(const id of KEEP_IDS){ const el=document.getElementById(id); if(el) S.keep[id]=el.value; }
   if(!S.role){ root.innerHTML = `<div class="app nologin"><div class="wrap">${vLogin()}</div></div>`; return; }
   const admin = S.role==='admin';
   const tabs = admin
-    ? [['status','현황',I.chart],['notice','공지',I.doc],['award','포상',I.gift],['sales','판매 분석',I.trend],['save','사진 저장',I.folder]]
-    : [['home','홈',I.home],['manual','매뉴얼',BOOK_ICON],['upload','사진 올리기',I.cam],['feed','피드백',BELL],['mine','내 매장',I.store]];
+    ? [['status','현황',I.chart],['talk','소통',CHAT_ICON],['notice','공지',I.doc],['award','포상',I.gift],['sales','판매',I.trend],['save','저장',I.folder]]
+    : [['home','홈',I.home],['manual','매뉴얼',BOOK_ICON],['upload','사진 올리기',I.cam],['talk','소통',CHAT_ICON],['mine','내 매장',I.store]];
   const cur = admin ? S.atab : S.tab;
-  const body = admin ? ({status:vStatus,notice:vNotice,award:vAward,sales:vSales,save:vSave})[S.atab]() : ({home:vHome,manual:vManual,upload:vUpload,feed:vFeed,mine:vMine})[S.tab]();
-  const unread = admin ? 0 : unreadOf(S.store);
+  const body = admin ? ({status:vStatus,talk:vTalkAdmin,notice:vNotice,award:vAward,sales:vSales,save:vSave})[S.atab]() : ({home:vHome,manual:vManual,upload:vUpload,talk:vTalk,mine:vMine})[S.tab]();
+  const unread = admin ? STORES.reduce((a,x)=>a+unreadChat(x.name,'admin'),0) + S.visits.filter(v=>v.status==='요청').length : unreadOf(S.store) + unreadChat(S.store,'store');
   root.innerHTML = `<div class="app ${admin?'wide':''}">
     <header class="top"><div class="wrap">
       <span class="mark" aria-hidden="true">M</span>
@@ -806,7 +981,7 @@ function render(){
       <button class="linkbtn" data-act="logout">로그아웃</button>
     </div></header>
     <main class="wrap">${body}<p class="banner">${LIVE?'실시간 연결됨 · 테일러메이드 매장 관리':'시범 버전 · 다른 매장 상태와 사진은 예시 데이터'}</p></main>
-    <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span>${unread&&k==='feed'?`<i class="badge num" aria-label="새 피드백 ${unread}개">${unread}</i>`:''}</button>`).join('')}</div></nav>
+    <nav class="tabs" aria-label="메뉴"><div class="in">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':''}>${ic}<span>${l}</span>${unread&&k==='talk'?`<i class="badge num" aria-label="새 피드백 ${unread}개">${unread}</i>`:''}</button>`).join('')}</div></nav>
     ${S.detail ? vDetail() : ''}
     ${S.cmp ? vCompare() : ''}
     ${S.fb ? vFeedback() : ''}
@@ -814,6 +989,11 @@ function render(){
     ${S.viewer ? vViewer() : ''}
     ${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}
   </div>`;
+  for(const id of KEEP_IDS){ const el=document.getElementById(id); if(el && S.keep[id]!=null && el.value!==S.keep[id]) el.value=S.keep[id]; }
+  if(act && KEEP_IDS.includes(act)){ const el=document.getElementById(act); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(e){} } }
+  const cb=document.getElementById('cbody'); if(cb) cb.scrollTop=cb.scrollHeight;
+  if(S.role==='store' && S.tab==='talk' && (S.talkSeg||'chat')==='chat') markChatRead(S.store,'store');
+  if(S.role==='admin' && S.atab==='talk' && S.talkSeg!=='visit' && S.chatStore) markChatRead(S.chatStore,'admin');
   if(S.scrollTo!=null){ const el=document.getElementById('mi-'+S.scrollTo); S.scrollTo=null; if(el) el.scrollIntoView({block:'start'}); }
 }
 
@@ -829,7 +1009,7 @@ function vViewer(){
 const norm = x => String(x||'').replace(/\((대|직)\)/g,'').replace(/[\s()]/g,'').toLowerCase();
 function storeResults(){
   const q = norm(S.storeQ), pick = STORES.find(x=>x.name===S.loginStore);
-  if(!q) return pick ? `<div class="picked"><div><span class="small muted">선택한 매장</span><b>${esc(pick.name)}</b><span class="small muted">${TYPE[pick.type]} · ${esc(pick.region)}</span></div><button class="linkbtn accent" data-act="repick">다시 찾기</button></div>`
+  if(!q) return pick ? `<div class="picked"><div><span class="small muted">선택한 매장</span><b>${esc(pick.name)}</b><span class="small muted">${TYPE[pick.type]} · ${esc(pick.region)} · ☎ ${esc(telMask(pick))}</span></div><button class="linkbtn accent" data-act="repick">다시 찾기</button></div>`
     : '<p class="small muted" style="margin:0">매장명 일부만 입력해도 찾을 수 있어요.</p>';
   const hits = STORES.filter(x=>norm(x.name).includes(q) || norm(x.region)===q).slice(0,8);
   return hits.length ? `<div class="list">${hits.map(x=>`<button class="li" data-pickstore="${esc(x.name)}"><div class="nm"><b>${esc(x.name)}</b><span>${TYPE[x.type]} · ${esc(x.region)}</span></div><span class="small accent-t">선택</span></button>`).join('')}</div>`
@@ -852,18 +1032,18 @@ function vLogin(){
         <div id="storeResults">${storeResults()}</div>
       </div>
       <div class="seg" role="group" aria-label="계정">${['매니저','직원'].map(a=>`<button data-acct="${a}" aria-pressed="${S.account===a}">${a} 계정</button>`).join('')}</div>
-      <label class="f" for="loginCode">로그인 코드 (6자리)<input class="input num" id="loginCode" inputmode="numeric" autocomplete="one-time-code" value="${LIVE?'':'482915'}" maxlength="6" placeholder="본사에서 받은 6자리"></label>
+      <label class="f" for="loginCode">매장 전화번호 뒷 4자리<input class="input num" id="loginCode" inputmode="numeric" autocomplete="off" value="" maxlength="6" placeholder="예: 02-2143-7561 → 7561"></label>
     </div>` : `<div class="stack" style="gap:14px">
       <label class="f" for="adminId">관리자 이메일<input class="input" id="adminId" type="email" autocomplete="username" value="${LIVE?esc(S.adminEmail||lsGet('rounding.admin','')):'vmd.hyo'}"></label>
       <label class="f" for="adminPw">비밀번호<input class="input" id="adminPw" type="password" autocomplete="current-password" value="${LIVE?'':'demo1234'}"></label>
     </div>`}
     <button class="btn" data-act="login" ${(mode==='store'&&!pst)||S.loginBusy?'disabled':''}>${S.loginBusy?'확인하는 중…':mode==='store'&&!pst?'매장을 먼저 골라 주세요':'시작하기'}</button>
-    ${S.loginErr?`<p class="small" style="margin:0;color:var(--red);text-align:center">${esc(S.loginErr)}</p>`:''}<p class="banner">${LIVE?'로그인 코드는 본사(VMD)에서 매장별로 안내해 드려요':'시범 버전에서는 입력값 확인 없이 바로 들어갑니다'}</p>
+    ${S.loginErr?`<p class="small" style="margin:0;color:var(--red);text-align:center">${esc(S.loginErr)}</p>`:''}<p class="banner">${LIVE?'처음 한 번만 입력하면 다음부터 자동으로 들어가져요':'시범 버전에서는 입력값 확인 없이 바로 들어갑니다'}</p>
   </div>`;
 }
 
 // ---- 매장 화면 ----
-function dday(k){ const d = Math.ceil((dueOf(k) - Date.now())/DAYMS); return d>0 ? `D-${d}` : d===0 ? 'D-day' : '마감'; }
+function dday(k){ const ms = dueOf(k) - Date.now(); if(ms<0) return '마감'; const d = Math.floor(ms/DAYMS); return d>0 ? `D-${d}` : 'D-day'; }
 function fixBox(s, withBtn){
   return `<section class="fixbox" role="alert">
     <div class="row between"><b>보완 요청이 있어요</b>${s.fixAt?`<span class="small">${stamp(s.fixAt)}</span>`:''}</div>
@@ -905,7 +1085,7 @@ function vHome(){
   const [lab] = ST[s.status];
   const todo = s.status==='none' || s.status==='fix';
   const feed = feedOf(S.store), unread = unreadOf(S.store);
-  return `${s.status==='fix' ? fixBox(s, true) : ''}
+  return `${nextVisitBanner()}${s.status==='fix' ? fixBox(s, true) : ''}
     <section class="hero">
       <div class="row between"><span class="eyebrow">이번 주 · ${TYPE[t]}</span><span class="hpill">${lab}</span></div>
       <h2>${W(CUR).label} VM 매뉴얼</h2>
@@ -914,8 +1094,8 @@ function vHome(){
         : `<div class="done-line">${ico(I.check,18)} ${s.status==='ok'?'승인 완료 · 스탬프 지급':'제출 완료 · 관리자 검수 중'}</div>`}
     </section>
     ${feed.length ? `<section class="stack" style="gap:8px">
-      <div class="row between"><h3 class="row" style="gap:6px">관리자 피드백 ${unread?`<span class="cnt">${unread}</span>`:''}</h3><button class="linkbtn accent" data-tab="feed">전체 보기</button></div>
-      <button class="fwrap" data-tab="feed">${feedCard(feed[0], true)}</button>
+      <div class="row between"><h3 class="row" style="gap:6px">관리자 피드백 ${unread?`<span class="cnt">${unread}</span>`:''}</h3><button class="linkbtn accent" data-tab="talk" data-tseg2="feed">전체 보기</button></div>
+      <button class="fwrap" data-tab="talk" data-tseg2="feed">${feedCard(feed[0], true)}</button>
     </section>` : ''}
     <button class="mcover" data-tab="manual" aria-label="${W(CUR).label} 매뉴얼 보기"><img src="${m.src(1)}" alt=""><span class="mc-t"><b>${W(CUR).label} 매뉴얼</b><span>장표 ${m.titles.length}장 · 눌러서 보기</span></span></button>
     <section class="stack" style="gap:10px">
@@ -1354,12 +1534,12 @@ async function kakaoShare(text){
 // ---- 공지 ----
 function vCodes(){
   if(!LIVE) return '';
-  const n = Object.keys(S.codes).length;
+  const custom = STORES.filter(s=>S.codeCustom && S.codeCustom[s.name]);
   return `<section class="card stack" style="gap:10px">
-    <div class="row between"><h3>매장 로그인 코드</h3><span class="pill ${n>=STORES.length?'s-ok':'s-none'}">${n} / ${STORES.length}곳</span></div>
-    <p class="small muted" style="margin:0">매장마다 6자리 코드가 있어야 매니저가 로그인할 수 있어요. 코드는 서버에만 저장되고 관리자만 볼 수 있어요.</p>
-    <div class="row"><button class="btn sm" style="flex:1" data-act="mkcodes">${n?'없는 매장 코드 만들기':'100개 매장 코드 만들기'}</button><button class="btn sm line" style="flex:1" data-act="codesxlsx" ${n?'':'disabled'}>코드 엑셀 받기</button></div>
-    ${n?`<details><summary class="small" style="font-weight:700;cursor:pointer">코드 보기 · 매장별 다시 만들기</summary><div class="list" style="margin-top:8px">${STORES.filter(s=>S.codes[s.name]).map(s=>`<div class="crow"><div class="nm"><b>${esc(s.name)}</b><span class="num">${S.codes[s.name]}</span></div><button class="btn sm line" data-act="recode" data-name="${esc(s.name)}">새 코드</button></div>`).join('')}</div></details>`:''}
+    <div class="row between"><h3>매장 로그인</h3><span class="pill s-ok">전화번호 뒷 4자리</span></div>
+    <p class="small muted" style="margin:0">매장은 앱 링크 → 매장 검색 → <b>매장 전화번호 뒷 4자리</b>로 들어와요. 단톡방에 링크만 한 번 공지하면 돼요. 번호가 유출된 매장만 별도 코드로 바꿀 수 있어요.</p>
+    <div class="row"><input class="input" id="recodeStore" list="storeList3" placeholder="매장명" style="flex:1"><datalist id="storeList3">${STORES.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist><button class="btn sm line" data-act="recode">별도 코드로 바꾸기</button></div>
+    ${custom.length?`<div class="list">${custom.map(s=>`<div class="crow"><div class="nm"><b>${esc(s.name)}</b><span class="num">별도 코드 ${esc(S.codes[s.name]||'')}</span></div><button class="btn sm ghost" data-act="pinback" data-name="${esc(s.name)}">전화번호로 되돌리기</button></div>`).join('')}</div>`:''}
   </section>`;
 }
 function vNotice(){
@@ -1848,9 +2028,13 @@ const safe = s => s.replace(/[\\/:*?"<>|]/g,'_');
 async function copy(text, done){ try{ await navigator.clipboard.writeText(text); toast(done); }catch(e){ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.'); } }
 const monthTitle = m => `${+m}월`;
 document.addEventListener('click', async e=>{
-  const el = e.target.closest('[data-cp],[data-rm],[data-self],[data-quick],[data-slide-q],[data-qview],[data-oweek],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
+  const el = e.target.closest('[data-cp],[data-rm],[data-tseg],[data-vslot],[data-pslot],[data-chatopen],[data-self],[data-quick],[data-slide-q],[data-qview],[data-oweek],[data-pickstore],[data-fslide],[data-smode],[data-mslide],[data-mweek],[data-mitem],[data-smonth],[data-slide-admin],[data-vnav],[data-act],[data-tab],[data-login],[data-acct],[data-atype],[data-filter],[data-open],[data-cmp],[data-ck],[data-ntype],[data-month],[data-dlt],[data-fbt]');
   if(!el) return;
   const d = el.dataset;
+  if(d.tseg){ S.talkSeg=d.tseg; if(d.tseg==='feed' && S.role==='store'){ render(); S.seen[S.store]=new Date(); return; } return render(); }
+  if(d.vslot){ S.vDraft={...S.vDraft, slot:d.vslot}; return render(); }
+  if(d.pslot){ S.pDraft={...S.pDraft, slot:d.pslot}; return render(); }
+  if(d.chatopen){ S.chatStore=d.chatopen; return render(); }
   if(d.self){ const [i,v]=d.self.split('|'); saveMemoInputs(); saveSelfNotes(); S.self[i] = S.self[i]===v ? undefined : v; return render(); }
   if(d.oweek){ const w=d.oweek, o=S.outerWeeks; S.outerWeeks = o.includes(w) ? o.filter(x=>x!==w) : [...o,w]; if(!S.outerWeeks.length) S.outerWeeks=[w]; return render(); }
   if(d.smode){ S.salesMode=d.smode; return render(); }
@@ -1866,7 +2050,7 @@ document.addEventListener('click', async e=>{
   if(d.pickstore){ S.loginStore=d.pickstore; S.storeQ=''; return render(); }
   if(d.login){ S.loginMode = d.login; return render(); }
   if(d.acct){ S.account = d.acct; return render(); }
-  if(d.tab){ if(S.tab==='upload'){ saveMemoInputs(); saveSelfNotes(); } if(d.tab==='feed' && S.role==='store'){ S.tab='feed'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
+  if(d.tab){ if(S.tab==='upload'){ saveMemoInputs(); saveSelfNotes(); } if(d.tseg2) S.talkSeg=d.tseg2; if(d.tab==='talk' && S.role==='store' && S.talkSeg==='feed'){ S.tab='talk'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
   if(d.filter){ S.filter=d.filter; return render(); }
   if(d.open){ S.detail=d.open; S.aiErr=''; render(); if(LIVE){ const x=sub(d.open); resolveUrls(x).then(()=>render()).catch(()=>{}); } return; }
@@ -1884,7 +2068,8 @@ document.addEventListener('click', async e=>{
   if(a==='shoot'||a==='album'){ saveMemoInputs(); document.getElementById(a==='shoot'?'shootIn':'albumIn').click(); return; }
   if(a==='repick'){ S.loginStore=''; render(); document.getElementById('storeQ')?.focus(); return; }
   if(a==='mkcodes'){ try{ const n=await fbMakeCodes(false); toast(n?`${n}개 매장 코드를 만들었어요`:'모든 매장에 코드가 있어요'); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
-  if(a==='recode'){ try{ const c=newCode(); await FB.fs.setDoc(FB.fs.doc(FB.db,'codes',d.name),{code:c}); S.codes[d.name]=c; toast(`${d.name} 새 코드 ${c} · 기존 로그인은 끊겨요`); }catch(e){ toast('코드 저장 실패: '+fbErr(e)); } return render(); }
+  if(a==='recode'){ const n=(document.getElementById('recodeStore')?.value||'').trim(); if(!STORES.some(x=>x.name===n)){ toast('매장명을 목록에서 골라 주세요'); return; } try{ const c=newCode(); await FB.fs.setDoc(FB.fs.doc(FB.db,'codes',n),{code:c, custom:true}); S.codes[n]=c; S.codeCustom[n]=true; toast(`${n} 별도 코드 ${c} · 이 매장에만 따로 알려 주세요 (기존 로그인은 끊겨요)`); }catch(e){ toast('저장 실패: '+fbErr(e)); } return render(); }
+  if(a==='pinback'){ const n=d.name, st=STORES.find(x=>x.name===n); try{ await FB.fs.setDoc(FB.fs.doc(FB.db,'codes',n),{code:telPin(st), custom:false}); S.codes[n]=telPin(st); delete S.codeCustom[n]; toast(`${n} 로그인을 전화번호 뒷 4자리로 되돌렸어요`); }catch(e){ toast('저장 실패: '+fbErr(e)); } return render(); }
   if(a==='codesxlsx'){ try{ await loadXLSX(); const rows=[['구분','매장','지역','로그인 코드'], ...STORES.map(s=>[TYPE[s.type], s.name, s.region, S.codes[s.name]||''])]; const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:22},{wch:7},{wch:12}]; XLSX.utils.book_append_sheet(wb, ws, '로그인 코드'); await dl.save({filename:'매장_로그인코드.xlsx', data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])}); toast('코드 엑셀을 저장했어요 · 외부 공유 주의'); }catch(e){ toast('저장하지 못했어요'); } return; }
   if(a==='audit'){
     const pool = STORES.filter(s=>s.type===S.atype && sub(s.name).auto==='self');
@@ -1915,6 +2100,34 @@ document.addEventListener('click', async e=>{
     }
     S.busy=false; S.bulk=null; S.bulkProg=''; toast(`${done}개 매장 · 사진 ${nph}장을 올렸어요${fail?` · 실패 ${fail}곳 (Storage 규칙 확인)`:''} · 검수 대기로 들어갔어요`); return;
   }
+  if(a==='chatsend'){
+    const el=document.getElementById('chatText'), text=(el?.value||'').trim(); if(!text) return;
+    const store = S.role==='admin' ? S.chatStore : S.store; if(!store) return;
+    el.value=''; S.keep.chatText='';
+    try{ await talkAdd('chat', {store, from:S.role==='admin'?'admin':'store', by:S.role==='admin'?'본사 VMD':S.account, text}); }catch(e){ el.value=text; toast('보내지 못했어요. '+fbErr(e)); }
+    return render();
+  }
+  if(a==='chatback'){ S.chatStore=null; return render(); }
+  if(a==='chatnew'){ const n=(document.getElementById('newChat')?.value||'').trim(); if(!STORES.some(x=>x.name===n)){ toast('매장명을 목록에서 골라 주세요'); return; } S.keep.newChat=''; S.chatStore=n; return render(); }
+  if(a==='vreq'){
+    const date=document.getElementById('vDate')?.value, note=(document.getElementById('vNote')?.value||'').trim();
+    if(!date){ toast('날짜를 골라 주세요'); return; }
+    try{ await talkAdd('visits', {store:S.store, kind:'request', status:'요청', date, slot:S.vDraft.slot||'오후', note, by:S.account}); S.vDraft={}; S.keep.vDate=''; S.keep.vNote=''; toast(`${dLabel(date)} 라운딩을 신청했어요 · 본사가 확정하면 알려 드려요`); }catch(e){ toast('신청하지 못했어요. '+fbErr(e)); }
+    return render();
+  }
+  if(a==='vplan'){
+    const store=(document.getElementById('pStore')?.value||'').trim(), date=document.getElementById('pDate')?.value, note=(document.getElementById('pNote')?.value||'').trim();
+    if(!STORES.some(x=>x.name===store)){ toast('매장명을 목록에서 골라 주세요'); return; } if(!date){ toast('날짜를 골라 주세요'); return; }
+    try{ await talkAdd('visits', {store, kind:'plan', status:'확정', date, slot:S.pDraft.slot||'오후', note, by:'본사 VMD'}); S.pDraft={}; S.keep.pStore=''; S.keep.pDate=''; S.keep.pNote=''; toast(`${store} ${dLabel(date)} 방문 일정을 매장에 공유했어요`); }catch(e){ toast('등록하지 못했어요. '+fbErr(e)); }
+    return render();
+  }
+  if(a==='vok'||a==='vreject'){
+    const id=d.id, date=document.getElementById('vdate-'+id)?.value, reply=(document.getElementById('vreply-'+id)?.value||'').trim();
+    try{ await talkUpdate('visits', id, a==='vok' ? {status:'확정', date, reply} : {status:'반려', reply: reply || '이번에는 일정이 어려워요. 다른 날짜로 다시 신청해 주세요.'}); toast(a==='vok'?`${dLabel(date)}로 확정했어요 · 매장 화면에 바로 보여요`:'매장에 어렵다고 안내했어요'); }catch(e){ toast('저장하지 못했어요. '+fbErr(e)); }
+    return render();
+  }
+  if(a==='vdone'){ try{ await talkUpdate('visits', d.id, {status:'완료'}); }catch(e){ toast('저장하지 못했어요. '+fbErr(e)); } return render(); }
+  if(a==='vcancel'){ try{ await talkUpdate('visits', d.id, {status:'취소'}); toast('취소했어요'); }catch(e){ toast('취소하지 못했어요. '+fbErr(e)); } return render(); }
   if(a==='vclose'){ S.viewer=null; return render(); }
   if(a==='login'){
     const mode = S.loginMode||'store';
@@ -1925,8 +2138,8 @@ document.addEventListener('click', async e=>{
       try{
         if(mode==='store'){
           if(!S.loginStore){ S.loginBusy=false; return render(); }
-          const code=inCode; if(!/^\d{6}$/.test(code)) throw {message:'로그인 코드 6자리를 입력해 주세요.'};
-          try{ await fbStoreLogin(S.loginStore, code, S.account); }catch(e){ throw {message: /permission/i.test(e.code||e.message||'') ? '로그인 코드가 맞지 않아요. 본사에 확인해 주세요.' : fbErr(e)}; }
+          const code=inCode; if(!/^\d{4,6}$/.test(code)) throw {message:'매장 전화번호 뒷 4자리를 입력해 주세요.'};
+          try{ await fbStoreLogin(S.loginStore, code, S.account); }catch(e){ throw {message: /permission/i.test(e.code||e.message||'') ? '번호가 맞지 않아요. 매장 전화번호 뒷 4자리를 확인해 주세요.' : fbErr(e)}; }
           await enterStore(S.loginStore);
         } else {
           const em=inEm, pw=inPw;
@@ -1940,7 +2153,7 @@ document.addEventListener('click', async e=>{
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
   }
-  if(a==='logout'){ if(LIVE){ await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; } S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
+  if(a==='logout'){ if(LIVE){ await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; S.chat=[]; S.visits=[]; } S.chatStore=null; S.talkSeg='chat'; S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
     saveMemoInputs(); saveSelfNotes();
@@ -2093,6 +2306,7 @@ async function bootLive(){
   }catch(e){ console.warn('자동 로그인 실패', e); }
 }
 salesRestore();
+seedTalk();
 render();
 if(LIVE) bootLive();
 

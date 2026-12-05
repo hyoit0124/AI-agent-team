@@ -46,6 +46,23 @@ service cloud.firestore {
     match /sales/{id} {
       allow read, write: if isAdmin();
     }
+    // 라운딩 신청·방문 일정: 매장은 자기 매장 신청·취소만
+    match /visits/{id} {
+      allow read: if isAdmin() || myStore(resource.data.store);
+      allow create: if isAdmin() || (myStore(request.resource.data.store)
+        && request.resource.data.kind == 'request' && request.resource.data.status == '요청');
+      allow update: if isAdmin() || (myStore(resource.data.store)
+        && resource.data.kind == 'request' && resource.data.status == '요청'
+        && request.resource.data.status == '취소' && request.resource.data.store == resource.data.store);
+      allow delete: if isAdmin();
+    }
+    // 매장 ↔ 본사 채팅
+    match /chat/{id} {
+      allow read: if isAdmin() || myStore(resource.data.store);
+      allow create: if (isAdmin() && request.resource.data.from == 'admin')
+        || (myStore(request.resource.data.store) && request.resource.data.from == 'store');
+      allow update, delete: if isAdmin();
+    }
     // 관리자 메시지(카톡 발송 기록)
     match /msgs/{id} {
       allow read: if isAdmin() || myStore(resource.data.store);
