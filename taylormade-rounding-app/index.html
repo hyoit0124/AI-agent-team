@@ -419,6 +419,10 @@ nav.tabs button{font-size:11px}
 .vbanner{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:14px;padding:12px 14px}
 .vbanner svg{color:var(--accent);flex:none} .vbanner div{display:flex;flex-direction:column} .vbanner span{font-size:12px;color:var(--muted)}
 .seg .cnt{font-style:normal;margin-left:4px}
+
+.pushcard{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px dashed var(--accent);background:var(--accent-soft);border-radius:14px;padding:12px 14px;flex-wrap:wrap}
+.pushcard b{display:block;font-size:14px} .pushcard span{font-size:12.5px;color:var(--muted);line-height:1.5}
+.pushcard > div{flex:1;min-width:180px}
 </style>
 </head>
 <body>
@@ -805,6 +809,41 @@ async function fbMakeCodes(all){
   return n;
 }
 
+// ---- 푸시 알림 ----
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const IS_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const pushCapable = () => 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
+const pushWho = () => S.role==='admin' ? 'admin' : 'store:'+S.store;
+const pushOn = () => { const p = lsGet('rounding.push', null); return !!(p && p.token && Notification.permission==='granted' && p.who===pushWho()); };
+async function pushRegister(ask){
+  if(!LIVE || !FB.app || !pushCapable()) return false;
+  if(ask){ const perm = await Notification.requestPermission(); if(perm!=='granted'){ toast('알림이 허용되지 않았어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요'); return false; } }
+  else if(Notification.permission!=='granted') return false;
+  const m = await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-messaging.js`);
+  if(!(await m.isSupported())){ if(ask) toast('이 브라우저는 알림을 지원하지 않아요'); return false; }
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  const messaging = m.getMessaging(FB.app);
+  const token = await m.getToken(messaging, {serviceWorkerRegistration: reg});
+  if(!token) return false;
+  await FB.fs.setDoc(FB.fs.doc(FB.db,'tokens',token), S.role==='admin' ? {role:'admin', at:FB.fs.serverTimestamp(), ua:navigator.userAgent.slice(0,120)} : {role:'store', store:S.store, at:FB.fs.serverTimestamp(), ua:navigator.userAgent.slice(0,120)});
+  lsSet('rounding.push', {token, who:pushWho()});
+  if(!FB.onMsg){ FB.onMsg = true; m.onMessage(messaging, p=>{ const n=p.notification||{}; toast(`${n.title||'알림'} · ${n.body||''}`); }); }
+  return true;
+}
+async function pushUnregister(){
+  const p = lsGet('rounding.push', null); if(!p || !p.token || !FB.db) return;
+  try{ await FB.fs.deleteDoc(FB.fs.doc(FB.db,'tokens',p.token)); }catch(e){}
+  lsSet('rounding.push', null);
+}
+function pushCard(){
+  if(!LIVE) return '';
+  if(IS_IOS && !IS_STANDALONE) return `<section class="pushcard"><div><b>🔔 알림을 받으려면 홈 화면에 추가해 주세요</b>
+    <span>아이폰은 Safari 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b> → 홈 화면의 '매장 관리' 앱을 열고 '알림 켜기'를 눌러 주세요.</span></div></section>`;
+  if(!pushCapable() || pushOn()) return '';
+  if(Notification.permission==='denied') return `<section class="pushcard"><div><b>🔔 알림이 꺼져 있어요</b><span>휴대폰 설정 → 알림에서 이 앱(또는 브라우저)의 알림을 허용해 주세요.</span></div></section>`;
+  return `<section class="pushcard"><div><b>🔔 알림 켜기</b><span>${S.role==='admin'?'매장 채팅·라운딩 신청이 오면':'본사 메시지·라운딩 확정·보완 요청이 오면'} 바로 알려 드려요</span></div><button class="btn sm" data-act="pushon">켜기</button></section>`;
+}
+
 // ---- 소통: 채팅 · 라운딩 신청/일정 ----
 const telPin = s => (s.tel||'').replace(/\D/g,'').slice(-4);
 const telMask = s => (s.tel||'').replace(/\d{4}$/,'****');
@@ -1085,7 +1124,7 @@ function vHome(){
   const [lab] = ST[s.status];
   const todo = s.status==='none' || s.status==='fix';
   const feed = feedOf(S.store), unread = unreadOf(S.store);
-  return `${nextVisitBanner()}${s.status==='fix' ? fixBox(s, true) : ''}
+  return `${pushCard()}${nextVisitBanner()}${s.status==='fix' ? fixBox(s, true) : ''}
     <section class="hero">
       <div class="row between"><span class="eyebrow">이번 주 · ${TYPE[t]}</span><span class="hpill">${lab}</span></div>
       <h2>${W(CUR).label} VM 매뉴얼</h2>
@@ -1316,6 +1355,7 @@ function vStatus(){
       </div>
       <button class="btn white" data-act="openfb">카톡으로 피드백 보내기 (${c.none+c.fix}곳)</button>
     </section>
+    ${pushCard()}
     ${vBulkCard()}
     ${vReviewCard()}
     ${vAiCard()}
@@ -2100,6 +2140,7 @@ document.addEventListener('click', async e=>{
     }
     S.busy=false; S.bulk=null; S.bulkProg=''; toast(`${done}개 매장 · 사진 ${nph}장을 올렸어요${fail?` · 실패 ${fail}곳 (Storage 규칙 확인)`:''} · 검수 대기로 들어갔어요`); return;
   }
+  if(a==='pushon'){ try{ const ok = await pushRegister(true); if(ok) toast('알림을 켰어요 · 앱을 닫아도 알림이 와요'); }catch(e){ console.warn(e); toast('알림을 켜지 못했어요. '+(e.message||'')); } return render(); }
   if(a==='chatsend'){
     const el=document.getElementById('chatText'), text=(el?.value||'').trim(); if(!text) return;
     const store = S.role==='admin' ? S.chatStore : S.store; if(!store) return;
@@ -2153,7 +2194,7 @@ document.addEventListener('click', async e=>{
     else { S.role='admin'; S.atab='status'; }
     window.scrollTo(0,0); return render();
   }
-  if(a==='logout'){ if(LIVE){ await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; S.chat=[]; S.visits=[]; } S.chatStore=null; S.talkSeg='chat'; S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
+  if(a==='logout'){ if(LIVE){ await pushUnregister(); await fbLogout(); for(const k in subs) delete subs[k]; S.msgs={}; S.codes={}; S.chat=[]; S.visits=[]; } S.chatStore=null; S.talkSeg='chat'; S.viewer=null; S.cmp=null; S.fb=false; S.role=null; S.detail=null; S.loginStore=S.store||S.loginStore; return render(); }
   if(a==='close'){ S.detail=null; return render(); }
   if(a==='submit'){
     saveMemoInputs(); saveSelfNotes();
@@ -2284,16 +2325,21 @@ document.addEventListener('input', e=>{
   if(e.target.id==='q'){ S.q=e.target.value.trim(); const el=document.getElementById('statusList'); if(el) el.outerHTML=statusList(); }
 });
 async function enterStore(name){
+  setTimeout(()=>pushRegister(false).then(ok=>ok&&render()).catch(()=>{}), 800);
   S.role='store'; S.store=name; lsSet('rounding.store', name); S.tab='home'; S.manualWeek=CUR; if(!S.seen[name]) S.seen[name]=addDays(W(CUR).mon,0); S.draft=[]; S.memo={};
   await fbLoadStore(name);
 }
 async function enterAdmin(){
+  setTimeout(()=>pushRegister(false).then(ok=>ok&&render()).catch(()=>{}), 800);
   await fbLoadAdmin();
   for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
   await salesPull();
+  FB.fs.setDoc(FB.fs.doc(FB.db,'config','current'), {week:CUR, label:W(CUR).label, due:dueLabel(CUR)}).catch(()=>{});
   S.role='admin'; S.atab='status';
   if(S.salesSynced){ const n=S.salesSynced; S.salesSynced=0; setTimeout(()=>toast(`이 기기의 판매 데이터 ${n}개를 서버에 저장했어요`), 300); }
 }
+const HASH_TAB = (location.hash||'').slice(1);
+function openHashTab(){ if(!HASH_TAB) return; if(S.role==='store' && ['home','manual','upload','talk','mine'].includes(HASH_TAB)) S.tab=HASH_TAB; if(S.role==='admin' && ['status','talk'].includes(HASH_TAB)) S.atab=HASH_TAB; history.replaceState(null,'',location.pathname+location.search); }
 async function bootLive(){
   const sess = lsGet('rounding.session', null);
   try{
@@ -2301,8 +2347,8 @@ async function bootLive(){
     const u = FB.auth.currentUser; if(!u) return;
     if(u.isAnonymous && sess){
       const snap = await FB.fs.getDoc(FB.fs.doc(FB.db,'sessions',u.uid));
-      if(snap.exists() && snap.data().store===sess.store){ S.account=snap.data().account||S.account; S.loginStore=sess.store; await enterStore(sess.store); render(); }
-    } else if(!u.isAnonymous){ await enterAdmin(); render(); }
+      if(snap.exists() && snap.data().store===sess.store){ S.account=snap.data().account||S.account; S.loginStore=sess.store; await enterStore(sess.store); openHashTab(); render(); }
+    } else if(!u.isAnonymous){ await enterAdmin(); openHashTab(); render(); }
   }catch(e){ console.warn('자동 로그인 실패', e); }
 }
 salesRestore();
