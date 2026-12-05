@@ -63,6 +63,18 @@ service cloud.firestore {
         || (myStore(request.resource.data.store) && request.resource.data.from == 'store');
       allow update, delete: if isAdmin();
     }
+    // 푸시 알림 기기 등록: 본인 매장/관리자만 등록, 읽기는 서버 기능만
+    match /tokens/{t} {
+      allow create, update: if (isAdmin() && request.resource.data.role == 'admin')
+        || (request.resource.data.role == 'store' && myStore(request.resource.data.store));
+      allow delete: if signedIn();
+      allow read: if false;
+    }
+    // 이번 주 정보(마감 알림용)
+    match /config/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
     // 관리자 메시지(카톡 발송 기록)
     match /msgs/{id} {
       allow read: if isAdmin() || myStore(resource.data.store);
