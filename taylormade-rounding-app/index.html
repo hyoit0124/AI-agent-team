@@ -624,7 +624,7 @@ const S = {
   dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
   salesMode:'outer', outerWeeks:['11-3','11-4'], salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
   contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{}, msgs:{}, seen:{},
-  aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', true), aiBusy:false, aiProg:'', aiErr:'', toast:null
+  aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', false), aiBusy:false, aiProg:'', aiErr:'', toast:null
 };
 const sub = (name, wk=CUR) => subs[wk+'|'+name] || (subs[wk+'|'+name] = {status:'none', photos:[], photoBlobs:[], paths:[], verdict:{}, check:{}});
 const typeOf = name => STORES.find(s=>s.name===name).type;
@@ -1428,6 +1428,39 @@ async function toB64(src){
   const buf = new Uint8Array(await blob.arrayBuffer()); let s=''; for(let i=0;i<buf.length;i+=0x8000) s+=String.fromCharCode(...buf.subarray(i,i+0x8000));
   return {data:btoa(s), type: blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'};
 }
+// Claude에게 '결과 보고' 도구를 반드시 쓰게 해서, 답이 항상 올바른 구조로 오도록 함
+const AI_REPORT_TOOL = {
+  name: 'report',
+  description: 'VM 검수 결과를 항목별로 보고합니다.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      items: {type:'array', items:{type:'object', properties:{
+        i: {type:'integer', description:'항목 번호'},
+        code: {type:'string', description:'품번 (품번별 비교일 때)'},
+        status: {type:'string', enum:['ok','diff','missing','unclear']},
+        photo: {type:'integer', description:'근거가 된 매장 사진 번호'},
+        note: {type:'string', description:'매장이 바로 고칠 수 있는 짧은 설명 (한국어)'},
+        codes: {type:'object', additionalProperties:{type:'string', enum:['ok','diff','unclear']}, description:'품번별 판정'}
+      }, required:['status']}},
+      summary: {type:'string', description:'한 줄 요약 (한국어)'}
+    },
+    required: ['items','summary']
+  }
+};
+async function aiAsk(content, maxTokens){
+  const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST',
+    headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:maxTokens||4000, tools:[AI_REPORT_TOOL], tool_choice:{type:'tool', name:'report'}, messages:[{role:'user', content}]})});
+  const j = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(j.error?.message || ('HTTP '+res.status));
+  const use = (j.content||[]).find(c=>c.type==='tool_use');
+  if(use && use.input) return use.input;
+  // 예비: 글로 답한 경우
+  const txt = (j.content||[]).map(c=>c.text||'').join('');
+  try{ return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1)); }
+  catch(e){ console.warn('AI 응답 원문', txt); throw new Error(j.stop_reason==='max_tokens' ? '답이 너무 길어 잘렸어요. 사진 수를 줄여 다시 해 주세요' : 'AI 답을 읽지 못했어요. 다시 시도해 주세요'); }
+}
 async function aiCompare(){
   const {store, i} = S.cmp, st = STORES.find(x=>x.name===store), s = sub(store), it = itemsOf(CUR, st.type)[i], m = manualOf(CUR, st.type);
   const ph = photoList(s)[S.cmp.p||0], blob = ph && ph.blob; if(!blob) return;
@@ -1435,16 +1468,11 @@ async function aiCompare(){
   try{
     const [g, p] = await Promise.all([toB64(m.src(it.slide)), toB64(blob)]);
     const list = it.codes ? it.codes.map(c=>{const x=prod(c);return `- ${c} (${x.kind||'상품'}${it.alt&&it.alt[c]?`, 대체 허용 ${it.alt[c]}`:''})`}).join('\n') : `- 연출: ${it.d}`;
-    const prompt = `첫 번째 이미지는 본사가 공지한 VM 매뉴얼 장표(가이드)이고, 두 번째 이미지는 매장에서 찍은 실제 연출 사진입니다.\n항목: ${it.n} (${it.d})\n확인할 목록:\n${list}\n\n목록의 각 줄이 매장 사진에서 가이드와 같은 상품(형태·색상·착장 위치)으로 보이는지 판단하세요. 보이지 않거나 다른 상품이면 diff, 사진으로 판단이 어려우면 unclear.\nJSON만 답하세요: {"items":[{"code":"목록의 품번 또는 연출","status":"ok|diff|unclear","note":"다르면 무엇이 다른지 한 줄"}],"summary":"한 줄 요약"}`;
-    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:1000, messages:[{role:'user', content:[
+    const prompt = `첫 번째 이미지는 본사가 공지한 VM 매뉴얼 장표(가이드)이고, 두 번째 이미지는 매장에서 찍은 실제 연출 사진입니다.\n항목: ${it.n} (${it.d})\n확인할 목록:\n${list}\n\n목록의 각 줄이 매장 사진에서 가이드와 같은 상품(형태·색상·착장 위치)으로 보이는지 판단하세요. 보이지 않거나 다른 상품이면 diff, 사진으로 판단이 어려우면 unclear.\n결과는 report 도구로 보고하세요. items에는 위 항목 번호(i)마다 하나씩 넣고, 품번이 있는 항목은 codes에 품번별 판정을 넣으세요. 형식 예: {"items":[{"code":"목록의 품번 또는 연출","status":"ok|diff|unclear","note":"다르면 무엇이 다른지 한 줄"}],"summary":"한 줄 요약"}`;
+    const out = await aiAsk([
         {type:'image', source:{type:'base64', media_type:g.type, data:g.data}},
         {type:'image', source:{type:'base64', media_type:p.type, data:p.data}},
-        {type:'text', text:prompt}]}]})});
-    const j = await res.json();
-    if(!res.ok) throw new Error(j.error?.message || ('HTTP '+res.status));
-    const txt = (j.content||[]).map(c=>c.text||'').join('');
-    const out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+        {type:'text', text:prompt + '\n결과는 report 도구로 보고하세요. 품번별 비교면 items마다 code를 채우세요.'}], 1500);
     const chk = s.check[i] || (s.check[i]={});
     for(const r of out.items||[]){ const key = it.codes ? r.code : '연출'; if(r.status==='ok'||r.status==='diff') chk[key]=r.status; if(r.note && r.status!=='ok') chk['note:'+key]=r.note; }
     toast('AI 비교 결과를 채웠어요: ' + (out.summary||'확인해 주세요'));
@@ -1489,12 +1517,7 @@ ${memo?`\n매장 메모 (미입고·대체 사유 등, 판단에 참고):\n${mem
 - note는 매장 직원이 바로 고칠 수 있게 짧고 구체적으로(무엇을 무엇으로).
 JSON만 답하세요:
 {"items":[{"i":0,"status":"ok|diff|missing|unclear","photo":1,"note":"","codes":{"품번":"ok|diff|unclear"}}],"summary":"매장 전체 한 줄 요약"}`});
-  const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:2000, messages:[{role:'user', content}]})});
-  const j = await res.json().catch(()=>({}));
-  if(!res.ok) throw new Error(j.error?.message || ('HTTP '+res.status));
-  const txt = (j.content||[]).map(c=>c.text||'').join('');
-  const out = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+  const out = await aiAsk(content, 4000);
   const lines = []; let bad = 0, unclear = 0;
   for(const r of out.items||[]){
     const it = its[r.i]; if(!it) continue;
