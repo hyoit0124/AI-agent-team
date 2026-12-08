@@ -426,6 +426,9 @@ nav.tabs button{font-size:11px}
 
 .minph{display:flex;gap:8px;align-items:center;border-radius:12px;padding:10px 12px;background:var(--amber-soft);font-size:14px}
 .minph b{color:var(--amber)} .minph.ok{background:var(--accent-soft)} .minph.ok b{color:var(--accent)} .minph.ok svg{color:var(--accent)}
+
+.aiguide{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.aiguide textarea{font-size:13px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -624,7 +627,7 @@ const S = {
   dlFrom:'2026-11-16', dlTo:'2026-11-20', dlType:'all',
   salesMode:'outer', outerWeeks:['11-3','11-4'], salesCur:null, salesBase:null, salesWeek:'11-3', baseWeek:'11-2', salesErr:'', pickSlot:'cur',
   contacts: lsGet('rounding.contacts', {}), fbMsg:null, fbTarget:'none', fbSent:{}, msgs:{}, seen:{},
-  aiKey: lsGet('rounding.aikey',''), autoOk: lsGet('rounding.autook', false), aiBusy:false, aiProg:'', aiErr:'', toast:null
+  aiKey: lsGet('rounding.aikey',''), aiGuide: lsGet('rounding.aiguide',''), aiGuideOpen:false, autoOk: lsGet('rounding.autook', false), aiBusy:false, aiProg:'', aiErr:'', toast:null
 };
 const sub = (name, wk=CUR) => subs[wk+'|'+name] || (subs[wk+'|'+name] = {status:'none', photos:[], photoBlobs:[], paths:[], verdict:{}, check:{}});
 const typeOf = name => STORES.find(s=>s.name===name).type;
@@ -1238,6 +1241,7 @@ function vAiCard(){
     ${S.aiKey ? `<label class="check-inline" for="autoOk"><input type="checkbox" id="autoOk" ${S.autoOk?'checked':''}> 모두 일치하면 자동 승인</label>
       <button class="btn" data-act="aiall" ${real.length&&!S.aiBusy?'':'disabled'}>${S.aiBusy?`검수하는 중… ${esc(S.aiProg||'')}`:real.length?`AI로 ${real.length}곳 검수하기`:'실제 사진이 올라온 검수 대기 매장이 없어요'}</button>
       <span class="small muted">예시 데이터 매장은 사진이 없어 제외돼요 · 비용은 매장당 약 50~80원(사진 수에 따라 달라짐), 100곳이면 약 5천~8천원</span>
+      ${vAiGuide()}
       <button class="linkbtn" data-act="aikeyclear" style="align-self:flex-start;padding:0">AI 키 지우기</button>`
     : `<div class="row"><input class="input" id="aikey" type="password" placeholder="Anthropic API 키 (sk-ant-…)" autocomplete="off" style="flex:1"><button class="btn sm" data-act="aikeysave">저장</button></div>
       <span class="small muted">키는 이 기기에만 저장돼요. 사용량 한도를 걸어 둔 키를 권장해요.</span>`}
@@ -1437,17 +1441,29 @@ const AI_REPORT_TOOL = {
     properties: {
       items: {type:'array', items:{type:'object', properties:{
         i: {type:'integer', description:'항목 번호'},
-        code: {type:'string', description:'품번 (품번별 비교일 때)'},
+        code: {type:'string', description:'품번 (품번 하나만 비교할 때)'},
         status: {type:'string', enum:['ok','diff','missing','unclear']},
         photo: {type:'integer', description:'근거가 된 매장 사진 번호'},
-        note: {type:'string', description:'매장이 바로 고칠 수 있는 짧은 설명 (한국어)'},
-        codes: {type:'object', additionalProperties:{type:'string', enum:['ok','diff','unclear']}, description:'품번별 판정'}
+        note: {type:'string', description:'diff·missing일 때 매장이 바로 고칠 수 있는 짧은 설명 (한국어)'}
       }, required:['status']}},
-      summary: {type:'string', description:'한 줄 요약 (한국어)'}
+      summary: {type:'string', description:'매장 전체 한 줄 요약 (한국어)'}
     },
     required: ['items','summary']
   }
 };
+const AI_GUIDE_DEFAULT = `- 매장 사진은 매뉴얼과 똑같이 찍을 수 없어요. 각도·거리·배경·마네킹 위치·진열 순서·소품 차이는 문제 삼지 마세요.
+- 마네킹 착장은 아이템 구성(아우터·상의·하의)과 컬러 톤이 가이드와 비슷하면 일치(ok)로 보세요. 정확히 같은 품번인지는 따지지 않아요.
+- 같은 계열 컬러(예: 핑크↔코랄, 네이비↔다크네이비, 아이보리↔화이트)는 일치로 보세요.
+- 아이템이 빠졌거나 컬러가 확연히 다를 때(예: 핑크 대신 블랙)만 다름(diff)으로 보세요.
+- 애매하면 일치(ok)로 보세요.`;
+const aiGuide = () => (S.aiGuide && S.aiGuide.trim()) || AI_GUIDE_DEFAULT;
+function vAiGuide(){
+  return `<details class="aiguide" ${S.aiGuideOpen?'open':''}><summary class="small" style="font-weight:700;cursor:pointer">AI 판단 기준 (대표님이 직접 정하기)</summary>
+    <p class="small muted" style="margin:8px 0 6px">AI는 아래 기준을 가장 우선해서 판단해요. 문장으로 편하게 고쳐 쓰면 돼요.</p>
+    <textarea class="input" id="aiGuideText" rows="8">${esc(aiGuide())}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn sm ghost" style="flex:1" data-act="aiguidereset">기본값으로</button><button class="btn sm" style="flex:1.4" data-act="aiguidesave">기준 저장</button></div>
+  </details>`;
+}
 async function aiAsk(content, maxTokens){
   const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST',
     headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
@@ -1508,22 +1524,22 @@ async function aiReviewStore(name){
 항목:
 ${list}
 ${memo?`\n매장 메모 (미입고·대체 사유 등, 판단에 참고):\n${memo}\n`:''}
-규칙:
-- ok: 사진에서 가이드와 같은 상품(형태·색상)과 연출 위치가 확인됨. 대체 허용 품번이나 매장 메모에 적힌 정당한 사유가 있으면 ok.
-- diff: 사진에서 해당 연출이 보이는데 상품·색상·구성이 가이드와 다름.
-- missing: 해당 연출을 찍은 사진이 없음.
-- unclear: 사진이 흐리거나 멀어서 판단 불가.
-- 품번이 있는 항목은 품번별로도 ok/diff/unclear를 적으세요.
-- note는 매장 직원이 바로 고칠 수 있게 짧고 구체적으로(무엇을 무엇으로).
-JSON만 답하세요:
-{"items":[{"i":0,"status":"ok|diff|missing|unclear","photo":1,"note":"","codes":{"품번":"ok|diff|unclear"}}],"summary":"매장 전체 한 줄 요약"}`});
+판정 기준 (본사 VMD가 정한 기준 · 가장 우선):
+${aiGuide()}
+
+판정 값:
+- ok: 위 기준으로 보면 가이드대로 연출됐다고 볼 수 있음. 매장 메모에 미입고·대체 사유가 있으면 그 부분은 ok.
+- diff: 위 기준으로 봐도 가이드와 다름
+- missing: 해당 연출을 찍은 사진이 없음
+- unclear: 사진이 흐리거나 멀어서 판단 불가
+- note: diff·missing일 때만, 매장 직원이 바로 고칠 수 있게 짧게 (무엇을 무엇으로)
+결과는 report 도구로 보고하세요. items에는 위 항목 번호(i)마다 하나씩 넣으세요.`});
   const out = await aiAsk(content, 4000);
   const lines = []; let bad = 0, unclear = 0;
   for(const r of out.items||[]){
     const it = its[r.i]; if(!it) continue;
     const chk = s.check[r.i] || (s.check[r.i] = {});
-    if(it.codes && r.codes) for(const [c,v] of Object.entries(r.codes)){ if(it.codes.includes(c) && (v==='ok'||v==='diff')) chk[c]=v; }
-    else if(!it.codes && (r.status==='ok'||r.status==='diff')) chk['연출'] = r.status;
+    if(r.status==='ok'||r.status==='diff'){ if(it.codes) for(const c of it.codes) chk[c] = r.status; else chk['연출'] = r.status; }
     if(r.status==='ok'){ s.verdict[r.i]='ok'; }
     else if(r.status==='diff' || (r.status==='missing' && it.req)){ s.verdict[r.i]='fix'; bad++; lines.push(`${it.n}: ${r.note || (r.status==='missing'?'사진이 없어요. 이 연출을 찍어 올려 주세요':'가이드와 달라요')}`); }
     else if(r.status==='unclear'){ unclear++; }
@@ -1542,7 +1558,7 @@ async function aiRun(names){
   for(const [k,n] of names.entries()){
     S.aiProg = `${k+1}/${names.length}`; render();
     try{ const r = await aiReviewStore(n); if(r in tally) tally[r]++; }
-    catch(e){ tally.error++; sub(n).aiResult='error'; S.aiErr = 'AI 검수 실패: ' + (e.message||''); if(/key|auth|401|403|credit|billing/i.test(e.message||'')) break; }
+    catch(e){ console.warn('AI 검수 실패', e); tally.error++; sub(n).aiResult='error'; sub(n).aiSummary = e.message||''; S.aiErr = 'AI 검수 실패: ' + (e.message||''); if(/key|auth|401|403|credit|billing/i.test(e.message||'')) break; }
   }
   S.aiBusy=false; S.aiProg='';
   toast(`AI 검수 완료 · 일치 ${tally.ok}${S.autoOk?'(자동 승인)':''} · 다른 부분 ${tally.issue} · 판단 어려움 ${tally.unclear}${tally.error?` · 실패 ${tally.error}`:''}`);
@@ -2158,6 +2174,12 @@ document.addEventListener('click', async e=>{
     S.busy=false; S.bulk=null; S.bulkProg=''; toast(`${done}개 매장 · 사진 ${nph}장을 올렸어요${fail?` · 실패 ${fail}곳 (Storage 규칙 확인)`:''} · 검수 대기로 들어갔어요`); return;
   }
   if(a==='pushon'){ try{ const ok = await pushRegister(true); if(ok) toast('알림을 켰어요 · 앱을 닫아도 알림이 와요'); }catch(e){ console.warn(e); toast('알림을 켜지 못했어요. '+(e.message||'')); } return render(); }
+  if(a==='aiguidesave'||a==='aiguidereset'){
+    const v = a==='aiguidereset' ? '' : (document.getElementById('aiGuideText')?.value||'').trim();
+    S.aiGuide = v; S.aiGuideOpen = true; lsSet('rounding.aiguide', v);
+    if(LIVE && FB.db) FB.fs.setDoc(FB.fs.doc(FB.db,'config','aiGuide'), {text:v}).catch(()=>{});
+    toast(a==='aiguidereset'?'기본 기준으로 되돌렸어요':'AI 판단 기준을 저장했어요 · 다음 검수부터 적용돼요'); return render();
+  }
   if(a==='chatsend'){
     const el=document.getElementById('chatText'), text=(el?.value||'').trim(); if(!text) return;
     const store = S.role==='admin' ? S.chatStore : S.store; if(!store) return;
@@ -2349,6 +2371,7 @@ async function enterAdmin(){
   await fbLoadAdmin();
   for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
   await salesPull();
+  try{ const g = await FB.fs.getDoc(FB.fs.doc(FB.db,'config','aiGuide')); if(g.exists() && typeof g.data().text==='string'){ S.aiGuide = g.data().text; lsSet('rounding.aiguide', S.aiGuide); } }catch(e){}
   FB.fs.setDoc(FB.fs.doc(FB.db,'config','current'), {week:CUR, label:W(CUR).label, due:dueLabel(CUR)}).catch(()=>{});
   S.role='admin'; S.atab='status';
   if(S.salesSynced){ const n=S.salesSynced; S.salesSynced=0; setTimeout(()=>toast(`이 기기의 판매 데이터 ${n}개를 서버에 저장했어요`), 300); }
