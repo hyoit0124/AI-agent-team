@@ -88,3 +88,39 @@ exports.remindUpload = onSchedule({schedule: '0 10 * * 4', timeZone: 'Asia/Seoul
   }
   console.log('reminders sent', n);
 });
+
+// ---- 관리자 이름 로그인 ----
+// 앱에서 익명 접속 → 이름·공통 비밀번호를 보내면 여기서 확인하고 그 접속에 관리자 권한(admin)을 붙입니다.
+// 이름 목록과 비밀번호(해시)는 config/adminAuth 에 있고, 대표 이메일 계정만 앱의 '관리자 로그인 설정'에서 바꿀 수 있습니다.
+const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {getAuth} = require('firebase-admin/auth');
+const {FieldPath, FieldValue} = require('firebase-admin/firestore');
+const crypto = require('crypto');
+const normName = s => String(s || '').replace(/\s+/g, '');
+
+exports.adminLogin = onCall({region: 'asia-northeast3'}, async (req) => {
+  if(!req.auth) throw new HttpsError('unauthenticated', '먼저 접속이 필요해요. 새로고침 후 다시 해 주세요.');
+  const name = normName(req.data && req.data.name);
+  const pw = String((req.data && req.data.pw) || '');
+  if(!name || !pw || name.length > 20 || pw.length > 100) throw new HttpsError('invalid-argument', '이름과 관리자 비밀번호를 입력해 주세요.');
+  const ref = db.doc('config/adminAuth');
+  const snap = await ref.get();
+  const a = snap.exists ? snap.data() : null;
+  if(!a || !a.hash || !a.salt) throw new HttpsError('failed-precondition', '관리자 로그인 설정이 아직 없어요. 대표 이메일로 로그인해 먼저 설정해 주세요.');
+  const known = (a.names || []).map(normName).includes(name);
+  const key = known ? name : '_unknown';
+  const now = Date.now();
+  const f = (a.fails || {})[key] || {n: 0, until: 0};
+  if(f.until > now) throw new HttpsError('resource-exhausted', `시도가 많아 잠시 막혔어요. ${Math.ceil((f.until - now) / 60000)}분 뒤에 다시 해 주세요.`);
+  const want = Buffer.from(a.hash, 'base64');
+  const got = crypto.pbkdf2Sync(pw, Buffer.from(a.salt, 'base64'), a.iter || 120000, want.length || 32, 'sha256');
+  const ok = known && got.length === want.length && crypto.timingSafeEqual(got, want);
+  if(!ok){
+    const n = (f.n || 0) + 1;
+    await ref.update(new FieldPath('fails', key), n >= 5 ? {n: 0, until: now + 10 * 60 * 1000} : {n, until: 0});
+    throw new HttpsError('permission-denied', '이름 또는 비밀번호가 맞지 않아요.');
+  }
+  if(f.n || f.until) await ref.update(new FieldPath('fails', key), FieldValue.delete());
+  await getAuth().setCustomUserClaims(req.auth.uid, {admin: true, name});
+  return {name};
+});

@@ -4,9 +4,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() {
-      return signedIn() && request.auth.token.email != null
+    // 대표(이메일 로그인) — 관리자 로그인 설정을 바꿀 수 있는 유일한 계정
+    function isMaster() {
+      return signedIn() && request.auth.token.get('email', null) != null
         && request.auth.token.email.lower() in ['ADMIN_EMAIL'];
+    }
+    // 관리자 = 대표 + 이름으로 로그인한 직원(서버 기능이 admin 권한을 붙여 줌)
+    function isAdmin() {
+      return isMaster() || (signedIn() && request.auth.token.get('admin', false) == true);
     }
     function sessPath() { return /databases/$(database)/documents/sessions/$(request.auth.uid); }
     function codeOf(store) { return get(/databases/$(database)/documents/codes/$(store)).data.code; }
@@ -72,6 +77,20 @@ service cloud.firestore {
     }
     // 이번 주 정보(마감 알림용)
     match /config/{id} {
+      allow read: if signedIn() && !(id in ['adminAuth', 'adminNames']);
+      allow write: if isAdmin() && !(id in ['adminAuth', 'adminNames']);
+    }
+    // 관리자 이름·비밀번호(해시): 앱에서는 읽을 수 없고, 대표만 바꿈
+    match /config/adminAuth {
+      allow read: if false;
+      allow write: if isMaster();
+    }
+    match /config/adminNames {
+      allow read: if isAdmin();
+      allow write: if isMaster();
+    }
+    // 주간 매뉴얼(관리자 화면에서 올림): 로그인한 매장·관리자 모두 보기, 관리자만 등록
+    match /manuals/{id} {
       allow read: if signedIn();
       allow write: if isAdmin();
     }

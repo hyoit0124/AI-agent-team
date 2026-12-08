@@ -438,6 +438,7 @@ nav.tabs button{font-size:11px}
 <input type="file" id="proxyIn" accept="image/*" multiple hidden>
 <input type="file" id="bulkIn" webkitdirectory multiple hidden>
 <input type="file" id="noticeFile" accept="image/*,application/pdf" multiple hidden>
+<input type="file" id="manualFile" accept="application/pdf,.pdf,image/*" multiple hidden>
 <input type="file" id="salesFile" accept=".xls,.xlsx" hidden>
 
 <script>
@@ -556,14 +557,36 @@ const MANUALS = {
               {k:'DP테이블',n:'DP 테이블',d:'겨울 아이템·신상품 + 블랙프라이데이 POP',slide:6,req:true,codes:OUTFIT_12_1.dp},
               wall(7,'여성'), wall(8,'남성'),
               {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:9,req:false}]}
+  },
+  '12-2': {
+    A:{src:i=>`slides/2612-2/A${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','크리스마스 윈도우 POP','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','중앙 행거'],
+       items:[{k:'윈도우POP',n:'크리스마스 윈도우 POP',d:'투명 패트 12/1 배송 → 윈도우에 부착',slide:2,req:true},
+              {k:'착장1',n:'주간 착장 1',d:'여자 착장은 팬츠 또는 큐롯 중 선택',slide:3,req:true,codes:OUTFIT_12_1[1]},
+              {k:'착장2',n:'주간 착장 2',d:'아우터는 수량 많은 컬러로 · 블랙 패딩 팬츠도 가능',slide:4,req:true,codes:OUTFIT_12_1[2]},
+              {k:'착장3',n:'주간 착장 3',d:'패딩 큐롯 없으면 그레이 TWCU67491',slide:5,req:true,codes:OUTFIT_12_1[3],alt:{TWCU67293:'TWCU67491'}},
+              {k:'DP테이블',n:'DP 테이블',d:'겨울 아이템·신상품, 테이블 행거에 FW 신상품',slide:7,req:true,codes:OUTFIT_12_1.dp},
+              wall(8,'여성'), wall(9,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:10,req:false}]},
+    D:{src:i=>`slides/2612-2/D${String(i).padStart(2,'0')}.jpg`,
+       titles:['표지','주간 착장 1','주간 착장 2','주간 착장 3','마네킹 코디 참고 사진','DP 테이블 연출','여성 벽장','남성 벽장','중앙 행거'],
+       items:[{k:'착장1',n:'주간 착장 1',d:'여자 착장은 팬츠 또는 큐롯 중 선택',slide:2,req:true,codes:OUTFIT_12_1[1]},
+              {k:'착장2',n:'주간 착장 2',d:'아우터는 수량 많은 컬러로 · 블랙 패딩 팬츠도 가능',slide:3,req:true,codes:OUTFIT_12_1[2]},
+              {k:'착장3',n:'주간 착장 3',d:'패딩 큐롯 없으면 그레이 TWCU67491',slide:4,req:true,codes:OUTFIT_12_1[3],alt:{TWCU67293:'TWCU67491'}},
+              {k:'DP테이블',n:'DP 테이블',d:'겨울 아이템·신상품, 테이블 행거에 FW 신상품',slide:6,req:true,codes:OUTFIT_12_1.dp},
+              wall(7,'여성'), wall(8,'남성'),
+              {k:'행거',n:'행거',d:'중앙·여성·남성 행거',slide:9,req:false}]}
   }
 };
-const manualOf = (week,t) => (MANUALS[week]||MANUALS['11-3'])[t];
+const manualOf = (week,t) => { const m = MANUALS[week]||MANUALS['11-3']; return m[t] || m[t==='A'?'D':'A']; };
+const todayKST = () => new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const calWeek = () => (WEEKS.filter(w=>w.mon<=todayKST()).pop()||{}).key || CUR;
+function recalcCur(){ const c = Object.keys(MANUALS).filter(k=>W(k) && W(k).mon<=todayKST()).sort((a,b)=>W(a).mon.localeCompare(W(b).mon)).pop(); if(c) CUR = c; }
 const itemsOf = (week,t) => manualOf(week,t).items;
 // 이번 주 = 매뉴얼이 등록된 주차 중 오늘 기준 가장 최근
-if(LIVE){ const today = new Date(Date.now()+9*3600e3).toISOString().slice(0,10); CUR = Object.keys(MANUALS).filter(k=>W(k).mon<=today).sort((a,b)=>W(a).mon.localeCompare(W(b).mon)).pop() || CUR; }
+if(LIVE) recalcCur();
 const LIVE_START = '12-1';
-const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>MANUALS[week][t].items.flatMap(it=>[...(it.codes||[]), ...Object.values(it.alt||{})])))];
+const featuredCodes = week => [...new Set(['A','D'].flatMap(t=>manualOf(week,t).items.flatMap(it=>[...(it.codes||[]), ...Object.values(it.alt||{})])))];
 
 // ---- 상품 정보 (26 FALL·WINTER 상품설명서) ----
 let CAT = {kind:{}, items:{}};
@@ -739,13 +762,43 @@ async function ensureBlobs(list){
 async function fbStoreLogin(store, code, account){
   await fbLoad();
   const {signInAnonymously} = FB.au, {doc, setDoc, serverTimestamp} = FB.fs;
-  if(!FB.auth.currentUser || !FB.auth.currentUser.isAnonymous) await signInAnonymously(FB.auth);
+  if(FB.auth.currentUser && (!FB.auth.currentUser.isAnonymous || (await claimsOf(FB.auth.currentUser)).admin)) await FB.au.signOut(FB.auth);
+  if(!FB.auth.currentUser) await signInAnonymously(FB.auth);
   await setDoc(doc(FB.db,'sessions',FB.auth.currentUser.uid), {store, code, account, at:serverTimestamp()});
   lsSet('rounding.session', {store, account});
 }
 async function fbAdminLogin(email, pw){
   await fbLoad();
   await FB.au.signInWithEmailAndPassword(FB.auth, email, pw);
+}
+// 관리자 이름 로그인: 익명 접속 → 서버 기능(adminLogin)이 이름·공통 비밀번호를 확인하고 관리자 권한을 붙여 줌
+const claimsOf = async u => !u ? {} : u.getIdTokenResult ? (await u.getIdTokenResult()).claims : (u.claims||{});
+async function fbAdminNameLogin(name, pw){
+  await fbLoad();
+  if(FB.auth.currentUser) await FB.au.signOut(FB.auth);
+  await FB.au.signInAnonymously(FB.auth);
+  const fx = await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-functions.js`);
+  const r = await fx.httpsCallable(fx.getFunctions(FB.app, 'asia-northeast3'), 'adminLogin')({name, pw});
+  const u = FB.auth.currentUser; if(u && u.getIdToken) await u.getIdToken(true);
+  S.adminName = r.data && r.data.name || name;
+}
+function adminLoginErr(e){
+  const c = (e && e.code) || '';
+  if(/not-found|internal|unavailable/.test(c) && !/[가-힣]/.test(e.message||'')) return '관리자 로그인 기능이 아직 서버에 올라가지 않았어요. (서버 기능 배포 필요)';
+  if(/functions\//.test(c) && /[가-힣]/.test(e.message||'')) return e.message;
+  return fbErr(e);
+}
+// 관리자 화면에서 올린 주간 매뉴얼 (Firestore manuals + Storage manuals/)
+function useManual(v){
+  if(!v || !v.week || !W(v.week) || !['A','D'].includes(v.type) || !Array.isArray(v.urls) || !v.urls.length || !Array.isArray(v.items)) return;
+  const urls = v.urls.slice();
+  MANUALS[v.week] = MANUALS[v.week] || {};
+  MANUALS[v.week][v.type] = {src:i=>urls[i-1]||urls[0], titles:v.titles||urls.map((u,i)=>'장표 '+(i+1)), items:v.items, remote:true, by:v.by||''};
+}
+async function fbLoadManuals(){
+  if(!LIVE || !FB.db) return;
+  try{ const qs = await FB.fs.getDocs(FB.fs.collection(FB.db,'manuals')); qs.forEach(d=>useManual(d.data())); recalcCur(); }
+  catch(e){ console.warn('매뉴얼 불러오기 실패', e); }
 }
 async function fbLogout(){
   (FB.unsub||[]).forEach(f=>{ try{f()}catch(e){} }); FB.unsub=[];
@@ -1078,9 +1131,14 @@ function vLogin(){
       </div>
       <div class="seg" role="group" aria-label="계정">${['매니저','직원'].map(a=>`<button data-acct="${a}" aria-pressed="${S.account===a}">${a} 계정</button>`).join('')}</div>
       <label class="f" for="loginCode">매장 전화번호 뒷 4자리<input class="input num" id="loginCode" inputmode="numeric" autocomplete="off" value="" maxlength="6" placeholder="예: 02-2143-7561 → 7561"></label>
-    </div>` : `<div class="stack" style="gap:14px">
-      <label class="f" for="adminId">관리자 이메일<input class="input" id="adminId" type="email" autocomplete="username" value="${LIVE?esc(S.adminEmail||lsGet('rounding.admin','')):'vmd.hyo'}"></label>
+    </div>` : S.adminEmailMode ? `<div class="stack" style="gap:14px">
+      <label class="f" for="adminId">대표 관리자 이메일<input class="input" id="adminId" type="email" autocomplete="username" value="${LIVE?esc(S.adminEmail||lsGet('rounding.admin','')):'vmd.hyo'}"></label>
       <label class="f" for="adminPw">비밀번호<input class="input" id="adminPw" type="password" autocomplete="current-password" value="${LIVE?'':'demo1234'}"></label>
+      <button class="btn ghost sm" data-act="admMode">이름으로 로그인하기</button>
+    </div>` : `<div class="stack" style="gap:14px">
+      <label class="f" for="adminName">이름<input class="input" id="adminName" autocomplete="username" placeholder="예: 홍길동" value="${esc(S.adminNameIn||lsGet('rounding.adminName',''))}"></label>
+      <label class="f" for="adminPw">관리자 비밀번호<input class="input" id="adminPw" type="password" autocomplete="current-password" value="${LIVE?'':'demo1234'}"></label>
+      <button class="btn ghost sm" data-act="admMode">대표 이메일로 로그인</button>
     </div>`}
     <button class="btn" data-act="login" ${(mode==='store'&&!pst)||S.loginBusy?'disabled':''}>${S.loginBusy?'확인하는 중…':mode==='store'&&!pst?'매장을 먼저 골라 주세요':'시작하기'}</button>
     ${S.loginErr?`<p class="small" style="margin:0;color:var(--red);text-align:center">${esc(S.loginErr)}</p>`:''}<p class="banner">${LIVE?'처음 한 번만 입력하면 다음부터 자동으로 들어가져요':'시범 버전에서는 입력값 확인 없이 바로 들어갑니다'}</p>
@@ -1152,7 +1210,7 @@ function vHome(){
 
 function vManual(){
   const t = typeOf(S.store), wk = S.manualWeek || CUR, m = manualOf(wk,t), its = m.items;
-  const weeks = Object.keys(MANUALS).sort((a,b)=>W(b).mon.localeCompare(W(a).mon));
+  const weeks = Object.keys(MANUALS).filter(k=>W(k) && W(k).mon<=W(CUR).mon).sort((a,b)=>W(b).mon.localeCompare(W(a).mon));
   return `<div class="weekbar" role="group" aria-label="주차 선택">${weeks.map(k=>`<button data-mweek="${k}" aria-pressed="${k===wk}">${W(k).label.replace('주차','주')}${k===CUR?'<em>이번 주</em>':''}</button>`).join('')}</div>
     <section class="stack" style="gap:2px"><h2>${W(wk).label} VM 매뉴얼</h2><span class="small muted">${TYPE[t]} · ${md(addDays(W(wk).mon,0))}(월) 공지 · 마감 ${dueLabel(wk)} · 연출 ${its.length}가지</span></section>
     ${its.map((it,i)=>`<article class="mcard" id="mi-${i}">
@@ -1616,25 +1674,207 @@ function vCodes(){
   </section>`;
 }
 function vNotice(){
-  const f = S.nform;
-  if(!f.items) f.items = itemsOf(CUR, f.type).map(x=>({...x}));
-  return `${vCodes()}<section><h3 style="margin-bottom:8px">발행된 공지</h3><div class="list">
-      <div class="li"><div class="nm"><b>12월 2주차</b><span>매뉴얼 파일 등록 전 · 마감 ${dueLabel('12-2')}</span></div><span class="pill s-wait">등록 대기</span></div>
-      ${S.notices.slice().reverse().map(n=>{const c=W(n.week)?countsFor(n.type,n.week):{all:STORES.filter(s=>s.type===n.type).length,none:STORES.filter(s=>s.type===n.type).length};return `<div class="li"><div class="nm"><b>${W(n.week)?W(n.week).label:esc(n.week)} · ${TYPE[n.type]}</b><span>${esc(n.posted)} 발행 · 마감 ${W(n.week)?dueLabel(n.week):esc(n.due)} · 장표 ${MANUALS[n.week]?MANUALS[n.week][n.type].titles.length:(n.slides||'-')}장</span></div><span class="small muted num">${c.all-c.none}/${c.all}</span></div>`}).join('')}
+  const keys = Object.keys(MANUALS).filter(k=>W(k)).sort((x,y)=>W(y).mon.localeCompare(W(x).mon)).slice(0,6);
+  const cw = calWeek();
+  const nextKey = (WEEKS.find(w=>w.mon>W(cw).mon)||{}).key;
+  const pending = [cw, nextKey].filter(k=>k && W(k) && !(MANUALS[k] && MANUALS[k].A && MANUALS[k].D));
+  const stat = (k,t) => MANUALS[k] && MANUALS[k][t] ? `<span class="pill s-ok">${TYPE[t]}</span>` : `<span class="pill s-none">${TYPE[t]} 없음</span>`;
+  return `<section><h3 style="margin-bottom:8px">등록된 주간 매뉴얼</h3><div class="list">
+      ${pending.filter(k=>!keys.includes(k)).map(k=>`<div class="li"><div class="nm"><b>${W(k).label}</b><span>아직 매뉴얼 없음 · 마감 ${dueLabel(k)}</span></div><span class="pill s-wait">등록 대기</span></div>`).join('')}
+      ${keys.map(k=>`<div class="li"><div class="nm"><b>${W(k).label}${k===CUR?' · 이번 주':W(k).mon>todayKST()?' · 예정':''}</b><span>${md(addDays(W(k).mon,0))}(월) 시작 · 마감 ${dueLabel(k)}</span></div><span class="row" style="gap:4px">${stat(k,'A')}${stat(k,'D')}</span></div>`).join('')}
     </div></section>
-    <section class="card stack" style="gap:14px">
-      <h3>새 공지 등록</h3>
-      <label class="f" for="nWeek">주차<input class="input" id="nWeek" value="${esc(f.week)}"></label>
-      <div class="stack" style="gap:6px"><span class="f">공지 구분</span><div class="seg" role="group" aria-label="공지 구분">${['A','D'].map(t=>`<button data-ntype="${t}" aria-pressed="${f.type===t}">${TYPE[t]} (${STORES.filter(s=>s.type===t).length}곳)</button>`).join('')}</div></div>
-      <label class="f" for="nDue">제출 마감<input class="input" id="nDue" value="${esc(f.due)}"></label>
-      <div class="stack" style="gap:6px"><span class="f">매뉴얼 파일 (PDF 또는 이미지)</span>
-        <button class="btn line" data-act="pickfile">${f.files.length?`${f.files.length}개 선택됨 · 다시 고르기`:'파일 선택'}</button>
-        ${f.files.length?`<span class="small muted">${f.files.map(esc).join(', ')}</span>`:''}</div>
-      <div class="stack" style="gap:0"><div class="row between"><span class="f">촬영 항목</span><span class="small muted">지난주 구성 불러옴</span></div>
-        <div class="list" style="margin-top:6px">${f.items.map((it,i)=>`<div class="check"><input type="checkbox" data-nreq="${i}" ${it.req?'checked':''} aria-label="${esc(it.n)} 필수"><div style="flex:1;min-width:0"><b class="small">${esc(it.n)}</b><div class="small muted">${esc(it.d)}${it.codes?` · 품번 ${it.codes.length}개`:''}</div></div><span class="small muted">${it.req?'필수':'선택'}</span></div>`).join('')}</div></div>
-      ${f.type==='A' ? `<button class="btn ghost" data-act="copyD">대리점용 복사해서 백화점용 만들기</button>` : ''}
-      <button class="btn" data-act="publish">발행하기</button>
-    </section>`;
+    ${vManualUpload()}
+    ${vAdminAuth()}
+    ${vCodes()}`;
+}
+const CODE_RE = /T[MW][A-Z]{2}\d{5}/g;
+function mupInit(){
+  const cw = calWeek(), nx = (WEEKS.find(w=>w.mon>W(cw).mon)||{}).key;
+  const week = MANUALS[cw] && MANUALS[cw].A ? (nx||cw) : cw;
+  return {week, type:'A', pages:[], items:[], titles:[], busy:false, prog:'', file:''};
+}
+function vManualUpload(){
+  const f = S.mup || (S.mup = mupInit());
+  const cw = calWeek();
+  const isoAdd = (iso,n) => new Date(addDays(iso,n).getTime()+9*3600e3).toISOString().slice(0,10);
+  const opts = WEEKS.filter(w=>w.mon>=isoAdd(W(cw).mon,-7) && w.mon<=isoAdd(W(cw).mon,21));
+  const exists = MANUALS[f.week] && MANUALS[f.week][f.type];
+  const n = f.pages.length;
+  return `<section class="card stack" style="gap:14px" id="mupCard">
+    <div><h3>주간 매뉴얼 올리기</h3><p class="small muted" style="margin:4px 0 0">매주 PPT를 <b>PDF로 저장</b>해서 올리면 장표·연출 항목·품번이 자동으로 채워지고, 해당 주차 월요일부터 매장 화면의 '이번 주' 매뉴얼로 바뀌어요.</p></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <label class="f" for="mupWeek" style="flex:1;min-width:150px">주차<select class="input" id="mupWeek">${opts.map(w=>`<option value="${w.key}" ${w.key===f.week?'selected':''}>${W(w.key).label}${w.key===cw?' (이번 주)':''}</option>`).join('')}</select></label>
+      <div class="stack" style="gap:6px;flex:1;min-width:150px"><span class="f">매장 구분</span><div class="seg" role="group" aria-label="매장 구분">${['A','D'].map(t=>`<button data-muptype="${t}" aria-pressed="${f.type===t}">${TYPE[t]}</button>`).join('')}</div></div>
+    </div>
+    ${exists?`<p class="small" style="margin:0;color:var(--red)">${W(f.week).label} ${TYPE[f.type]} 매뉴얼이 이미 있어요. 올리면 새 파일로 바뀌어요.</p>`:''}
+    <button class="btn line" data-act="mupPick" ${f.busy?'disabled':''}>${n?`${esc(f.file)} · 장표 ${n}장 · 다시 고르기`:'매뉴얼 PDF 선택 (또는 장표 JPG 여러 장)'}</button>
+    <details class="small muted"><summary>PPT를 PDF로 저장하는 법</summary><p style="margin:6px 0 0">PowerPoint → 파일 → 내보내기(또는 다른 이름으로 저장) → 파일 형식 <b>PDF</b> → 저장. 휴대폰 Keynote·PowerPoint 앱에서는 공유 → PDF로 보내기.</p></details>
+    ${f.prog?`<p class="small accent-t" style="margin:0">${esc(f.prog)}</p>`:''}
+    ${n?`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${f.pages.map((p,i)=>`<figure style="margin:0;position:relative"><img src="${p.url}" alt="장표 ${i+1}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;border:1px solid var(--line)"><span class="num small" style="position:absolute;left:4px;top:2px;color:#fff;text-shadow:0 0 3px #000">${i+1}</span></figure>`).join('')}</div>
+    <div class="stack" style="gap:8px"><div class="row between"><span class="f">매장 촬영 항목 (${f.items.filter(x=>x.use).length}개 사용)</span><button class="btn ghost sm" data-act="mupAdd">+ 항목 추가</button></div>
+      ${f.items.map((it,i)=>`<div class="card stack" style="gap:8px;padding:12px;${it.use?'':'opacity:.55'}">
+        <div class="row" style="gap:8px;align-items:center">
+          <label class="check-inline"><input type="checkbox" data-mupf="${i}|use" ${it.use?'checked':''}>사용</label>
+          <input class="input" data-mupf="${i}|n" value="${esc(it.n)}" aria-label="항목 이름" style="flex:1;min-width:0">
+        </div>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+          <label class="small" style="display:flex;gap:6px;align-items:center">장표<select class="input" data-mupf="${i}|slide" style="width:auto;padding:6px 8px">${f.pages.map((p,j)=>`<option value="${j+1}" ${it.slide===j+1?'selected':''}>${j+1}</option>`).join('')}</select></label>
+          <label class="check-inline"><input type="checkbox" data-mupf="${i}|req" ${it.req?'checked':''}>필수 사진</label>
+        </div>
+        <input class="input" data-mupf="${i}|d" value="${esc(it.d||'')}" placeholder="매장 안내 (예: 아우터는 수량 많은 컬러로)" aria-label="설명">
+        <input class="input num" data-mupf="${i}|codes" value="${esc((it.codes||[]).join(', '))}" placeholder="품번 (쉼표로 구분, 없으면 비워 두기)" aria-label="품번">
+      </div>`).join('')}
+    </div>
+    <button class="btn" data-act="mupPublish" ${f.busy?'disabled':''}>${f.busy?'올리는 중…':`${W(f.week).label} ${TYPE[f.type]} 매뉴얼 등록하기`}</button>
+    ${f.type==='A'?'<p class="small muted" style="margin:0">백화점용은 구분을 \'백화점\'으로 바꿔 따로 올려 주세요. 백화점용이 없으면 매장에는 대리점용이 보여요.</p>':''}`:''}
+  </section>`;
+}
+function vAdminAuth(){
+  if(LIVE && !S.isMaster) return '';
+  return `<section class="card stack" style="gap:12px">
+    <div><h3>관리자 로그인 설정</h3><p class="small muted" style="margin:4px 0 0">여기 적은 이름만 관리자로 로그인돼요. 비밀번호는 모두 함께 쓰는 공통 비밀번호예요. (대표 이메일 계정만 바꿀 수 있어요)</p></div>
+    <label class="f" for="admNames">관리자 이름 (쉼표로 구분)<textarea class="input" id="admNames" rows="3" placeholder="예: 홍길동, 김철수">${esc(S.adminNames||'')}</textarea></label>
+    <label class="f" for="admPw">공통 비밀번호 (처음 또는 바꿀 때만 · 8자 이상)<input class="input" id="admPw" type="password" autocomplete="new-password" placeholder="바꾸지 않으면 비워 두기"></label>
+    <button class="btn line" data-act="admSave">저장하기</button>
+  </section>`;
+}
+// 장표 글자에서 연출 항목 자동 추출
+function guessItems(texts){
+  const items = [], titles = []; let outfit = 0;
+  texts.forEach((raw, ix)=>{
+    const i = ix+1;
+    const lines = String(raw||'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x && !/^\d+\s*\/\s*\d+$/.test(x) && !/weekly\s*vm\s*manual/i.test(x) && !/^taylormade/i.test(x));
+    const all = lines.join(' ');
+    const codes = [...new Set(all.match(CODE_RE)||[])];
+    const title = (lines.find(x=>!/T[MW][A-Z]{2}\d{5}/.test(x) && x.length>=2 && x.length<=24 && !/^(HEAD WEAR|TOP|INNER|BOTTOM|ACC|STYLING POINT|REF \d+)$/i.test(x)) || `장표 ${i}`).replace(/^#\s*/,'');
+    titles.push(i===1 ? '표지' : title);
+    if(i===1 || !lines.length) return;
+    const body = lines.filter(x=>x!==title && x.length>=8 && !/STYLING POINT|KEY LOOK|스타일링 포인트/i.test(x));
+    const desc = (body.find(x=>/없으면|없는/.test(x)) || body.find(x=>/부탁|주세요/.test(x) && !/T[MW][A-Z]{2}\d{5}/.test(x)) || body.find(x=>x.length>=12 && !/T[MW][A-Z]{2}\d{5}/.test(x)) || '')
+      .replace(/\s+([.,!?])/g,'$1').replace(/^\d+\s+/,'').replace(/^매장에서(는)?\s*/,'').replace(/\s*(착장\s*)?부탁드립니다\.?$/,'').replace(/[.]$/,'').slice(0,60);
+    let alt; const am = all.match(/(?:없으면|없는 매장은?|대체)[^T]{0,30}(T[MW][A-Z]{2}\d{5})/);
+    if(am){ const sub = am[1], main = codes.find(c=>c!==sub && c.slice(0,4)===sub.slice(0,4)); if(main) alt = {[main]:sub}; }
+    const main = alt ? codes.filter(c=>!Object.values(alt).includes(c)) : codes;
+    const T = title + ' ' + all.slice(0,80);
+    if(/참고/.test(title)) return;
+    if(/착장/.test(title)){ outfit++; items.push({k:'착장'+outfit, n:'주간 착장 '+outfit, d:desc||'마네킹 착장 '+outfit, slide:i, req:true, use:true, codes:main, alt}); return; }
+    if(/DP|테이블/i.test(title)){ items.push({k:'DP테이블', n:'DP 테이블', d:desc||'DP 테이블 연출', slide:i, req:true, use:true, codes:main}); return; }
+    if(/여성\s*벽장/.test(T)){ items.push({...wall(i,'여성'), use:true}); return; }
+    if(/남성\s*벽장/.test(T)){ items.push({...wall(i,'남성'), use:true}); return; }
+    if(/행거/.test(title)){ items.push({k:'행거', n:'행거', d:'중앙·여성·남성 행거', slide:i, req:false, use:true}); return; }
+    if(/POP|패트|윈도우|배너/i.test(T)){ items.push({k:'POP'+i, n:title.length<=18?title:'POP 연출', d:desc, slide:i, req:true, use:true}); return; }
+    items.push({k:'장표'+i, n:title, d:desc, slide:i, req:false, use:false, codes:codes.length?codes:undefined});
+  });
+  return {items, titles};
+}
+const loadPdfJs = async () => {
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+  const lib = await import(base+'pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = base+'pdf.worker.min.mjs';
+  return lib;
+};
+const jpegOf = (c, q=0.82) => new Promise(r=>c.toBlob(r,'image/jpeg',q));
+async function mupRead(files){
+  const f = S.mup; f.busy = true; f.pages.forEach(p=>URL.revokeObjectURL(p.url)); f.pages = []; f.items = []; f.prog = '파일 여는 중…'; render();
+  try{
+    const pdf = files.find(x=>/pdf$/i.test(x.type) || /\.pdf$/i.test(x.name));
+    const out = [];
+    if(pdf){
+      f.file = pdf.name;
+      let lib; try{ lib = await loadPdfJs(); }catch(e){ throw new Error('PDF 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+      const doc = await lib.getDocument({data:new Uint8Array(await pdf.arrayBuffer())}).promise;
+      if(doc.numPages > 30) throw new Error('장표가 30장이 넘어요. 매뉴얼 PDF가 맞는지 확인해 주세요.');
+      for(let i=1;i<=doc.numPages;i++){
+        const pg = await doc.getPage(i), v1 = pg.getViewport({scale:1}), vp = pg.getViewport({scale:1200/v1.width});
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+        await pg.render({canvasContext:g, viewport:vp}).promise;
+        const blob = await jpegOf(c);
+        let text = ''; try{ const tc = await pg.getTextContent(); for(const it of tc.items) text += (it.str||'') + (it.hasEOL?'\n':''); }catch(e){}
+        out.push({blob, url:URL.createObjectURL(blob), text});
+        f.prog = `장표 바꾸는 중… ${i}/${doc.numPages}`; render();
+      }
+    } else {
+      const imgs = files.filter(x=>/^image\//.test(x.type)).sort((a,b)=>a.name.localeCompare(b.name, undefined, {numeric:true}));
+      if(!imgs.length) throw new Error('PDF 또는 JPG·PNG 파일을 골라 주세요.');
+      f.file = imgs.length+'개 이미지';
+      for(const [i,x] of imgs.entries()){
+        const bm = await createImageBitmap(x), sc = Math.min(1, 1600/bm.width);
+        const c = document.createElement('canvas'); c.width = Math.round(bm.width*sc); c.height = Math.round(bm.height*sc);
+        c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+        const blob = await jpegOf(c); out.push({blob, url:URL.createObjectURL(blob), text:''});
+        f.prog = `장표 준비 중… ${i+1}/${imgs.length}`; render();
+      }
+    }
+    f.pages = out;
+    const g = guessItems(out.map(p=>p.text));
+    f.titles = g.titles;
+    if(g.items.filter(x=>x.use).length){ f.items = g.items; f.prog = `장표 ${out.length}장 · 연출 항목 ${g.items.filter(x=>x.use).length}개를 찾았어요. 확인 후 등록해 주세요.`; }
+    else { // 글자를 못 읽으면 지난 매뉴얼 구성을 불러옴
+      f.items = itemsOf(CUR, f.type).map(x=>({...x, codes:x.codes?[...x.codes]:undefined, use:true, slide:Math.min(x.slide, out.length)}));
+      f.prog = `장표 ${out.length}장 · 글자를 읽지 못해 지난주 구성을 불러왔어요. 장표 번호·품번을 확인해 주세요.`;
+    }
+  }catch(e){ f.prog = ''; toast(e.message || '파일을 읽지 못했어요.'); }
+  f.busy = false; render();
+}
+async function mupPublish(){
+  const f = S.mup;
+  const used = f.items.filter(x=>x.use && (x.n||'').trim());
+  if(!f.pages.length) return toast('매뉴얼 파일을 먼저 골라 주세요.');
+  if(!used.length) return toast('사용할 촬영 항목을 하나 이상 골라 주세요.');
+  const keys = new Set();
+  const items = used.map(x=>{ let k = (x.k||x.n).replace(/\s+/g,''); while(keys.has(k)) k += '+'; keys.add(k);
+    const it = {k, n:x.n.trim(), d:(x.d||'').trim(), slide:x.slide, req:!!x.req};
+    if(x.codes && x.codes.length) it.codes = x.codes; if(x.alt && Object.keys(x.alt).length) it.alt = x.alt; return it; });
+  const titles = f.pages.map((p,i)=>f.titles[i] || '장표 '+(i+1));
+  const wk = f.week, t = f.type;
+  f.busy = true; render();
+  try{
+    let urls;
+    if(LIVE){
+      const {ref, uploadBytes, getDownloadURL} = FB.sg;
+      urls = [];
+      for(const [i,p] of f.pages.entries()){
+        const r = ref(FB.st, `manuals/${wk}/${t}/${String(i+1).padStart(2,'0')}.jpg`);
+        await uploadBytes(r, p.blob, {contentType:'image/jpeg'});
+        urls.push(await getDownloadURL(r));
+        f.prog = `장표 올리는 중… ${i+1}/${f.pages.length}`; render();
+      }
+      await FB.fs.setDoc(FB.fs.doc(FB.db,'manuals',`${wk}__${t}`), {week:wk, type:t, titles, items, urls, by:S.adminName||'대표', at:FB.fs.serverTimestamp()});
+    } else urls = f.pages.map(p=>p.url);
+    useManual({week:wk, type:t, titles, items, urls});
+    const before = CUR; recalcCur();
+    if(LIVE && CUR!==before){ FB.fs.setDoc(FB.fs.doc(FB.db,'config','current'), {week:CUR, label:W(CUR).label, due:dueLabel(CUR)}).catch(()=>{}); for(const s2 of STORES) sub(s2.name, CUR); }
+    const live = W(wk).mon<=todayKST();
+    toast(`${W(wk).label} ${TYPE[t]} 매뉴얼을 등록했어요 · ${live?'지금 매장 화면에 보여요':md(addDays(W(wk).mon,0))+'(월)부터 매장에 보여요'}`);
+    const other = t==='A'?'D':'A';
+    S.mup = {...mupInit(), week:wk, type:other};
+  }catch(e){ f.busy = false; f.prog = ''; toast('등록하지 못했어요. '+fbErr(e)); return render(); }
+  render();
+}
+async function admSave(){
+  const raw = document.getElementById('admNames')?.value||'', pwEl = document.getElementById('admPw'), pw = pwEl?.value||'';
+  const names = [...new Set(raw.split(/[,\n、·]/).map(x=>x.replace(/\s+/g,'')).filter(Boolean))];
+  if(!names.length) return toast('관리자 이름을 한 명 이상 적어 주세요.');
+  if(pw && pw.length<8) return toast('비밀번호는 8자 이상으로 정해 주세요.');
+  if(!LIVE){ S.adminNames = names.join(', '); if(pwEl) pwEl.value=''; toast(`관리자 ${names.length}명을 저장했어요 (시범 버전)`); return render(); }
+  const {doc, setDoc, updateDoc} = FB.fs;
+  try{
+    if(pw){
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 120000;
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:iter}, key, 256));
+      const b64 = u => btoa(String.fromCharCode(...u));
+      await setDoc(doc(FB.db,'config','adminAuth'), {names, salt:b64(salt), hash:b64(bits), iter, fails:{}});
+    } else {
+      try{ await updateDoc(doc(FB.db,'config','adminAuth'), {names}); }
+      catch(e){ if(/not-found|No document/i.test(e.code||e.message||'')) return toast('처음 저장할 때는 공통 비밀번호도 정해 주세요.'); throw e; }
+    }
+    await setDoc(doc(FB.db,'config','adminNames'), {names});
+    S.adminNames = names.join(', '); if(pwEl) pwEl.value='';
+    toast(`관리자 ${names.length}명을 저장했어요${pw?' · 비밀번호도 바꿨어요':''}`);
+  }catch(e){ toast('저장하지 못했어요. '+fbErr(e)); }
+  render();
 }
 
 // ---- 포상 ----
@@ -1711,7 +1951,7 @@ function analyze(){
   const F = all.filter(b=>feat.has(b.code)), N = all.filter(b=>!feat.has(b.code));
   const fq = F.reduce((a,b)=>a+b.qty,0), fr = F.reduce((a,b)=>a+b.rev,0);
   const rank = all.slice().sort((a,b)=>b.rev-a.rev).map(b=>b.code);
-  const groups = MANUALS[wk].A.items.filter(it=>it.codes).map(it=>({n:it.n, qty:sumBy(D.by,it.codes,'qty'), rev:sumBy(D.by,it.codes,'rev')}));
+  const groups = manualOf(wk,'A').items.filter(it=>it.codes).map(it=>({n:it.n, qty:sumBy(D.by,it.codes,'qty'), rev:sumBy(D.by,it.codes,'rev')}));
   return {T, F:F.sort((a,b)=>b.rev-a.rev), fq, fr, nF:F.length, nN:N.length,
     avgF: F.length? fr/F.length:0, avgN: N.length? (T.rev-fr)/N.length:0, rank, top10: rank.slice(0,10).filter(c=>feat.has(c)).length,
     missing:[...feat].filter(c=>!D.by[c]), groups, weak: F.filter(b=>b.qty<=7)};
@@ -2121,7 +2361,8 @@ document.addEventListener('click', async e=>{
   if(d.slideAdmin){ const st=STORES.find(x=>x.name===S.cmp.store); S.viewer = {week:CUR, t:st.type, i:+d.slideAdmin}; return render(); }
   if(d.vnav){ const n = manualOf(S.viewer.week,S.viewer.t).titles.length; S.viewer.i = Math.max(1, Math.min(n, S.viewer.i + +d.vnav)); return render(); }
   if(d.pickstore){ S.loginStore=d.pickstore; S.storeQ=''; return render(); }
-  if(d.login){ S.loginMode = d.login; return render(); }
+  if(d.login){ S.loginMode = d.login; S.loginErr=''; return render(); }
+  if(d.muptype){ S.mup.type = d.muptype; if(S.mup.pages.length && !S.mup.items.some(x=>x.codes&&x.codes.length)) S.mup.items = itemsOf(CUR, d.muptype).map(x=>({...x, use:true, slide:Math.min(x.slide, S.mup.pages.length)})); return render(); }
   if(d.acct){ S.account = d.acct; return render(); }
   if(d.tab){ if(S.tab==='upload'){ saveMemoInputs(); saveSelfNotes(); } if(d.tseg2) S.talkSeg=d.tseg2; if(d.tab==='talk' && S.role==='store' && S.talkSeg==='feed'){ S.tab='talk'; window.scrollTo(0,0); render(); S.seen[S.store]=new Date(); return; } if(S.role==='admin') S.atab=d.tab; else { S.tab=d.tab; if(d.tab!=='mine') S.popStamp=false; } window.scrollTo(0,0); return render(); }
   if(d.atype){ S.atype=d.atype; S.filter='all'; return render(); }
@@ -2212,8 +2453,8 @@ document.addEventListener('click', async e=>{
   if(a==='login'){
     const mode = S.loginMode||'store';
     if(LIVE){
-      const inCode=(document.getElementById('loginCode')?.value||'').trim(), inEm=(document.getElementById('adminId')?.value||'').trim(), inPw=document.getElementById('adminPw')?.value||'';
-      if(mode==='admin') S.adminEmail=inEm;
+      const inCode=(document.getElementById('loginCode')?.value||'').trim(), inEm=(document.getElementById('adminId')?.value||'').trim(), inPw=document.getElementById('adminPw')?.value||'', inName=(document.getElementById('adminName')?.value||'').replace(/\s+/g,'');
+      if(mode==='admin'){ if(S.adminEmailMode) S.adminEmail=inEm; else S.adminNameIn=inName; }
       S.loginErr=''; S.loginBusy=true; render();
       try{
         if(mode==='store'){
@@ -2222,8 +2463,14 @@ document.addEventListener('click', async e=>{
           try{ await fbStoreLogin(S.loginStore, code, S.account); }catch(e){ throw {message: /permission/i.test(e.code||e.message||'') ? '번호가 맞지 않아요. 매장 전화번호 뒷 4자리를 확인해 주세요.' : fbErr(e)}; }
           await enterStore(S.loginStore);
         } else {
+          if(!S.adminEmailMode){
+            if(!inName || !inPw) throw {message:'이름과 관리자 비밀번호를 입력해 주세요.'};
+            try{ await fbAdminNameLogin(inName, inPw); lsSet('rounding.adminName', inName); }catch(e){ throw {message: adminLoginErr(e)}; }
+            try{ await enterAdmin(); }catch(e){ throw {message: fbErr(e)}; }
+          } else {
           const em=inEm, pw=inPw;
-          try{ await fbAdminLogin(em, pw); lsSet('rounding.admin', em); await enterAdmin(); }catch(e){ throw {message: e.message&&!e.code ? e.message : fbErr(e)}; }
+          try{ await fbAdminLogin(em, pw); lsSet('rounding.admin', em); S.adminName=''; await enterAdmin(); }catch(e){ throw {message: e.message&&!e.code ? e.message : fbErr(e)}; }
+          }
         }
       }catch(e){ S.loginErr = e.message || '로그인에 실패했어요.'; if(FB.auth&&FB.auth.currentUser&&mode==='admin') await fbLogout(); }
       S.loginBusy=false; window.scrollTo(0,0); return render();
@@ -2303,6 +2550,11 @@ document.addEventListener('click', async e=>{
     if(ok && what.photos){ S.savedM[m]=true; render(); } return;
   }
   if(a==='pickfile'){ document.getElementById('noticeFile').click(); return; }
+  if(a==='mupPick'){ document.getElementById('manualFile').click(); return; }
+  if(a==='mupPublish'){ return mupPublish(); }
+  if(a==='mupAdd'){ S.mup.items.push({k:'항목'+(S.mup.items.length+1), n:'', d:'', slide:1, req:true, use:true}); return render(); }
+  if(a==='admSave'){ return admSave(); }
+  if(a==='admMode'){ S.adminEmailMode = !S.adminEmailMode; S.loginErr=''; return render(); }
   if(a==='picksales'){ S.pickSlot=d.slot||'cur'; document.getElementById('salesFile').click(); return; }
   if(a==='copyD'){ const f=S.nform; f.type='D'; f.items=itemsOf(CUR,'D').map(x=>({...x})); toast('백화점용 초안을 만들었어요 · 장표 순서가 백화점 기준으로 바뀌었어요'); return; }
   if(a==='publish'){ const f=S.nform; f.week=document.getElementById('nWeek').value; f.due=document.getElementById('nDue').value;
@@ -2336,6 +2588,11 @@ document.addEventListener('change', async e=>{
     t.value=''; S.bulk={groups:Object.entries(by).map(([folder,files])=>({folder, files, store:matchStore(folder)})).sort((a,b)=>!!b.store-!!a.store)}; render(); return;
   }
   if(t.id==='autoOk'){ S.autoOk=t.checked; lsSet('rounding.autook', t.checked); }
+  if(t.id==='manualFile'){ const fs=[...t.files]; t.value=''; if(fs.length) mupRead(fs); return; }
+  if(t.id==='mupWeek'){ S.mup.week = t.value; return render(); }
+  if(t.dataset && t.dataset.mupf){ const [i,k] = t.dataset.mupf.split('|'), it = S.mup.items[+i]; if(!it) return;
+    if(k==='use'||k==='req') it[k] = t.checked; else if(k==='slide') it.slide = +t.value; else if(k==='codes'){ it.codes = [...new Set((t.value.toUpperCase().match(CODE_RE)||[]))]; it.alt = it.alt && Object.fromEntries(Object.entries(it.alt).filter(([m])=>it.codes.includes(m))); } else it[k] = t.value;
+    if(k==='use'||k==='codes') render(); return; }
   if(t.id==='noticeFile'){ S.nform.files=[...t.files].map(f=>f.name); t.value=''; render(); }
   if(t.id==='salesFile' && t.files[0]){ S.salesErr=''; toast('엑셀을 읽는 중…'); try{ const r = await readSales(t.files[0]); if(S.pickSlot==='base') S.salesBase=r; else S.salesCur=r; salesSave(r, S.pickSlot==='base'?'base':'cur'); S.savedMsg=`'${r.label}' 판매 데이터를 저장했어요 · 다음부터 다시 안 올려도 돼요`; }catch(err){ S.salesErr = err.message || '파일을 읽지 못했어요'; } t.value=''; S.toast=null; render(); if(S.savedMsg){ toast(S.savedMsg); S.savedMsg=null; } }
   if(t.dataset.salesel){ const st=salesStore(), x=st.sets[t.value]||null; if(t.dataset.salesel==='base') S.salesBase=x; else S.salesCur=x; st[t.dataset.salesel]=t.value; lsSet(SALES_KEY, st); render(); }
@@ -2362,13 +2619,17 @@ document.addEventListener('input', e=>{
   if(e.target.id==='q'){ S.q=e.target.value.trim(); const el=document.getElementById('statusList'); if(el) el.outerHTML=statusList(); }
 });
 async function enterStore(name){
+  await fbLoadManuals();
   setTimeout(()=>pushRegister(false).then(ok=>ok&&render()).catch(()=>{}), 800);
   S.role='store'; S.store=name; lsSet('rounding.store', name); S.tab='home'; S.manualWeek=CUR; if(!S.seen[name]) S.seen[name]=addDays(W(CUR).mon,0); S.draft=[]; S.memo={};
   await fbLoadStore(name);
 }
 async function enterAdmin(){
+  await fbLoadManuals();
   setTimeout(()=>pushRegister(false).then(ok=>ok&&render()).catch(()=>{}), 800);
   await fbLoadAdmin();
+  S.isMaster = !!(FB.auth && FB.auth.currentUser && FB.auth.currentUser.email);
+  if(S.isMaster){ try{ const g = await FB.fs.getDoc(FB.fs.doc(FB.db,'config','adminNames')); if(g.exists()) S.adminNames = (g.data().names||[]).join(', '); }catch(e){} }
   for(const w of WEEKS) if(w.mon>=W(LIVE_START).mon && w.mon<=W(CUR).mon) for(const s of STORES) sub(s.name, w.key);
   await salesPull();
   try{ const g = await FB.fs.getDoc(FB.fs.doc(FB.db,'config','aiGuide')); if(g.exists() && typeof g.data().text==='string'){ S.aiGuide = g.data().text; lsSet('rounding.aiguide', S.aiGuide); } }catch(e){}
@@ -2383,7 +2644,9 @@ async function bootLive(){
   try{
     await fbLoad();
     const u = FB.auth.currentUser; if(!u) return;
-    if(u.isAnonymous && sess){
+    const cl = u.isAnonymous ? await claimsOf(u) : {};
+    if(u.isAnonymous && cl.admin){ S.adminName = cl.name||''; await enterAdmin(); openHashTab(); render(); }
+    else if(u.isAnonymous && sess){
       const snap = await FB.fs.getDoc(FB.fs.doc(FB.db,'sessions',u.uid));
       if(snap.exists() && snap.data().store===sess.store){ S.account=snap.data().account||S.account; S.loginStore=sess.store; await enterStore(sess.store); openHashTab(); render(); }
     } else if(!u.isAnonymous){ await enterAdmin(); openHashTab(); render(); }
