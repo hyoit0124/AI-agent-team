@@ -1525,7 +1525,7 @@ function vAiGuide(){
 async function aiAsk(content, maxTokens){
   const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST',
     headers:{'content-type':'application/json','x-api-key':S.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:maxTokens||4000, tools:[AI_REPORT_TOOL], tool_choice:{type:'tool', name:'report'}, messages:[{role:'user', content}]})});
+    body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:maxTokens||4000, system:'결과는 반드시 report 도구를 한 번 호출해서 보고하세요. 도구를 쓸 수 없으면 report 형식과 같은 JSON만 출력하세요.', tools:[AI_REPORT_TOOL], tool_choice:{type:'auto'}, messages:[{role:'user', content}]})});
   const j = await res.json().catch(()=>({}));
   if(!res.ok) throw new Error(j.error?.message || ('HTTP '+res.status));
   const use = (j.content||[]).find(c=>c.type==='tool_use');
